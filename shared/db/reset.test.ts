@@ -6,6 +6,10 @@ test.each([
 		"postgres://kation:kation@127.0.0.1:5433/kation?host=evil.invalid",
 		"evil.invalid",
 	],
+	[
+		"postgres://kation:kation@db.example.com:5432/kation?host=",
+		"db.example.com",
+	],
 ])("reset refuses a non-local database %s", async (url, host) => {
 	const p = Bun.spawn(["bun", "shared/db/reset.ts"], {
 		env: { ...process.env, DATABASE_URL: url },
