@@ -44,6 +44,18 @@ test.each([[[]], [["Ada"]], [["   ", "ada@example.com"]], [["Ada", "   "]]])(
 	},
 );
 
+test.each(["rubiovalentin01", "a b@example.com", "@example.com", "ada@"])(
+	"rejects an invalid email %p",
+	async (email) => {
+		expect(await run("Ada", email)).toEqual({
+			code: 1,
+			stdout: "",
+			stderr: `Invalid email: ${email}\n`,
+		});
+		expect((await sql`select 1 from users`).length).toBe(0);
+	},
+);
+
 test("setup creates a verified, lowercased user, then refuses a second run", async () => {
 	expect(await run("  Ada ", "  Ada@Example.COM ")).toEqual({
 		code: 0,

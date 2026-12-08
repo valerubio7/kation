@@ -10,6 +10,10 @@ if (!name || !email) {
 	console.error(usage);
 	process.exit(1);
 }
+if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+	console.error(`Invalid email: ${email}`);
+	process.exit(1);
+}
 
 const sql = postgres(url);
 const created = await sql.begin(async (tx) => {
