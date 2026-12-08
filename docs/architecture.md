@@ -12,7 +12,7 @@ Cómo está armado Kation por dentro. Concreta los invariantes del [README](../R
 | Framework HTTP | Hono | Corre nativo en Bun, es chico y valida con Zod. Su cliente tipado deja que las pantallas llamen a la API sin escribir los tipos dos veces. |
 | Acceso a datos | Drizzle ORM, driver `Bun.SQL` | Se escribe casi como SQL, con tipos. Define las políticas de *row-level security* junto a cada tabla y genera las migraciones (`drizzle-kit`). |
 | Pantallas | React + Vite, TanStack Router y TanStack Query | Pantallas internas detrás de login: no necesitan render en servidor. Rutas tipadas y caché de datos sin armarla a mano. |
-| Login | Better Auth, con email y contraseña | Librería TypeScript que guarda usuarios y sesiones en nuestra propia base, sin servicio externo. Solo resuelve identidad: empresas, membresías y roles son tablas nuestras, porque los roles están atados a las acciones. |
+| Login | Better Auth, con "Entrar con Google" | Librería TypeScript que guarda usuarios y sesiones en nuestra propia base, sin servicio externo. El equipo ya usa cuentas de Google: nadie maneja contraseñas y no hace falta mandar emails. Solo resuelve identidad: empresas, membresías y roles son tablas nuestras, porque los roles están atados a las acciones. |
 
 Pendiente: hosting.
 
@@ -48,7 +48,7 @@ Reglas:
 | Concepto | Qué es |
 |----------|--------|
 | Empresa | K y P, y más adelante cada tienda clienta. Todo dato del negocio pertenece a una. |
-| Persona | Un usuario humano. Puede pertenecer a varias empresas. |
+| Persona | Un usuario humano. Puede pertenecer a varias empresas. Entrar con Google solo prueba quién es: sin una membresía dada de alta en una empresa, no ve ni hace nada. |
 | Agente | Un actor de IA con identidad propia dentro de **una** empresa. No hereda los permisos de nadie. |
 | Rol | Conjunto de acciones permitidas dentro de una empresa. Se asigna a personas y agentes. |
 | Acción | Algo que cambia el sistema: "confirmar pedido", "cargar stock". |
@@ -129,3 +129,4 @@ Cada pieza entra cuando aparece la necesidad que dice la columna de la derecha.
 | Eventos entre módulos (outbox) | Un módulo tiene que reaccionar a lo que pasa en otro sin llamarlo directamente. |
 | Capas dentro de un módulo | El módulo crece y mezclar reglas con acceso a datos empieza a molestar. |
 | Módulos opcionales por empresa | Una empresa necesita algo que otra no. |
+| Otra forma de entrar (código por email) | Alguien que tiene que usar Kation no tiene cuenta de Google, por ejemplo una tienda clienta. |
