@@ -22,20 +22,12 @@ Son la referencia de partida: guían el diseño y se revisan si la operación mu
 | 1   | Una sola empresa                     | Kation está hecho para una empresa, K y P. Cómo se ofrece a las tiendas clientas (una instalación por tienda o una base compartida) se decide cuando el sistema exista. Ver [decisiones abiertas](#decisiones-abiertas). |
 | 2   | Un solo camino para toda acción      | Una persona y un agente de IA hacen la misma acción (por ejemplo, "confirmar pedido") por el mismo punto de entrada, con la misma validación. No existe una "API aparte para la IA".                                     |
 | 3   | Lo sensible lleva aprobación humana  | Por ahora no hay roles ni acciones sensibles: cualquier usuario puede hacer todo. La aprobación humana entra cuando un agente empiece a actuar o aparezca una acción que no deba pasar sin que otra persona la vea.      |
-| 4   | Registro de quién hizo qué           | Toda acción deja registro: actor (persona o agente), acción, datos de entrada, resultado y, si lo hay, quién aprobó. Sale del camino único del invariante 2, no de código agregado en cada función.                      |
+| 4   | Registro de quién hizo qué           | Por ahora no hay registro: se agrega cuando se pida, y lo que se haga antes no queda anotado.                                                                                                                            |
 | 5   | Construir solo lo que hoy hace falta | Los procesos del negocio van a cambiar. Ningún módulo, opción o abstracción existe hasta que una necesidad real lo pida.                                                                                                 |
 
 ### El camino único de una acción
 
-```
-actor (persona | agente)
-  → pide una acción
-  → ¿es usuario?    → no: se registra y se corta
-  → se ejecuta
-  → se registra el resultado
-```
-
-Los invariantes 2 y 4 son dos vistas de este mismo camino; la aprobación del invariante 3 se suma a él cuando haga falta.
+Por ahora cada acción valida sus datos y los guarda por su cuenta. La puerta única para personas y agentes, con el registro, se arma cuando lleguen los agentes o se pida el registro.
 
 ## Forma posible (hipótesis, no compromisos)
 
@@ -63,7 +55,7 @@ Los procesos 1 a 5 de [docs/kyp-process.md](docs/kyp-process.md) forman un solo 
 
 | Etapa | Qué                                                               | Procesos   |
 | ----- | ----------------------------------------------------------------- | ---------- |
-| 0     | Base: login, usuarios, camino único de acciones, registro         | —          |
+| 0     | Base: login y usuarios                                            | —          |
 | 1     | Stock: artículos, variantes, carga al abrir un bulto, ubicaciones | 6          |
 | 2     | Circuito de venta: clientas, vivo, pedido, cuenta, cambios        | 1, 2, 3, 4 |
 | 3     | Despacho y retiro                                                 | 5          |

@@ -22,7 +22,7 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 | T2  | S1, S8     | Conexión a la base con Drizzle; se arma junto con T3 porque sin tablas no hay nada que probar | —      | —       |
 | T3  | S1, S3     | Tabla `users` (emails habilitados, compartida con el login)                                   | worker | 4fa604c |
 | T4  | S8         | Login con Google con Better Auth (decisión a consultar)                                       | —      | —       |
-| T5  | S2, S3, S4 | `shared/actions` y tabla de registro (decisión a consultar)                                   | —      | —       |
+| T5  | S2, S3, S4 | Descartada (L27): sin puerta única ni registro                                                | —      | —       |
 | T6  | S2, S3, S4 | Acción real: dar de alta a una persona en la empresa                                          | —      | —       |
 | T7  | S2         | Pantalla mínima para esa acción (decisión a consultar)                                        | —      | —       |
 
@@ -54,3 +54,4 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 - L24 Puerto: "Tomarlo de BETTER_AUTH_URL, usar 3100". El servidor escucha en el puerto de `BETTER_AUTH_URL` (resuelve R3-server-hardcoded-port). Local: `http://localhost:3100`.
 - L25 Login real verificado por la usuaria: con `rubiovalentin01@gmail.com` cargado por `setup`, Google devolvió a `/api/auth/get-session` con sesión válida y `emailVerified: true`, sin crear un usuario nuevo. Antes falló con `redirect_uri_mismatch` hasta que la URI de Google quedó en el puerto 3100. Falta la prueba de rechazo con otra cuenta de Google.
 - L26 Prueba de rechazo real: "lo acabo de probar y dio error como corresponde". `.env.example` solo tiene nombres ("solo los nombres asi q subilo"). Revisión nativa de toda la rama aprobada (lineage `review-0c5680c74470918f`); rama subida a `origin/feat/stage-0-base`. Pendiente: `.env.example` dice puerto 3000 y tiene que decir 3100 (R3-env-example-port-mismatch; lo edita la usuaria).
+- L27 Registro: "es necesario tener logs ahora? prefiero q no, cuando quiera mas adelante podria ser". Advertida de que lo hecho antes no queda anotado, eligió "Sacarlo por ahora". Sin registro ni puerta única: T5 se descarta; cada acción valida con Zod y guarda en una transacción.

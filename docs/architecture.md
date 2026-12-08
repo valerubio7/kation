@@ -7,7 +7,7 @@ Cómo está armado Kation por dentro. Concreta los invariantes del [README](../R
 | Pieza                 | Elección                                       | Por qué                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Lenguaje y runtime    | TypeScript sobre Bun                           | Un solo lenguaje para servidor y pantallas. Bun trae ejecutor, gestor de paquetes, workspaces y `bun test` en una sola herramienta.                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Base de datos         | PostgreSQL                                     | Relacional y con transacciones, así el cambio y su registro se guardan juntos o no se guarda ninguno.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Base de datos         | PostgreSQL                                     | Relacional y con transacciones, un cambio se guarda entero o no se guarda.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Validación            | Zod                                            | El esquema de entrada de cada acción sirve dos veces: valida lo que manda una persona y describe la herramienta que usa un agente. Es el invariante 2 hecho código.                                                                                                                                                                                                                                                                                                                                                                      |
 | Framework HTTP        | Hono                                           | Corre nativo en Bun, es chico y valida con Zod. Su cliente tipado deja que las pantallas llamen a la API sin escribir los tipos dos veces.                                                                                                                                                                                                                                                                                                                                                                                               |
 | Acceso a datos        | Drizzle ORM, conector `postgres`               | Se escribe casi como SQL, con tipos. El conector propio de Bun no sirve: la herramienta de Drizzle que aplica los cambios no lo soporta, así que se usa un solo conector, el más probado. Genera las migraciones (`drizzle-kit`). Mientras se desarrolla no hay archivos de migración: `bun run db:reset` borra la estructura de la base local y la recrea entera con lo que genera `drizzle-kit export`. Antes de salir a producción se genera una sola migración inicial, y desde ahí cada cambio es un archivo de migración revisado. |
@@ -32,7 +32,6 @@ kation/
 ├── modules/
 │   └── <modulo>/     # un tema del negocio; plano al inicio, capas cuando crezca
 ├── shared/
-│   ├── actions/      # el camino único: validación → membresía → ejecución → registro
 │   ├── auth/         # identidad: quién es el actor
 │   └── db/           # conexión y migraciones
 └── docs/
@@ -44,57 +43,22 @@ Reglas:
 
 - `apps/` no tiene reglas de negocio. Solo arma el actor y llama a una acción o una consulta.
 - Un módulo solo se usa a través de lo que exporta. Nadie lee las tablas de otro módulo.
-- Ningún código cambia datos del negocio fuera de `shared/actions`.
 - Todo el código va en inglés: nombres, tablas, columnas, valores, comentarios, tests y commits. La documentación va en castellano, pero sus archivos se nombran en inglés.
 
 ## Conceptos
 
-| Concepto | Qué es                                                                                                                                                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Persona  | Un usuario humano, cuyo email está en `users`. Entrar con Google solo prueba quién es: si su email no está en `users`, no puede entrar.                                                                                        |
-| Agente   | Un actor de IA con identidad propia. Todavía no existe: entra en la etapa 4, junto con la aprobación humana.                                                                                                                   |
-| Acción   | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de una acción ya registrada (la boleta sale porque alguien cerró el vivo). |
-| Consulta | Algo que solo lee.                                                                                                                                                                                                             |
-| Registro | La constancia de cada intento de acción y su resultado.                                                                                                                                                                        |
+| Concepto | Qué es                                                                                                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Persona  | Un usuario humano, cuyo email está en `users`. Entrar con Google solo prueba quién es: si su email no está en `users`, no puede entrar.                                                                           |
+| Agente   | Un actor de IA con identidad propia. Todavía no existe: entra en la etapa 4, junto con la aprobación humana.                                                                                                      |
+| Acción   | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de otra acción (la boleta sale porque alguien cerró el vivo). |
+| Consulta | Algo que solo lee.                                                                                                                                                                                                |
 
-## El camino único de una acción
+## Acciones
 
-Cada módulo declara sus acciones así (ilustrativo):
+Cada acción valida sus datos de entrada con un esquema de Zod y cambia los datos dentro de una transacción. Cualquier usuario puede hacer cualquier acción: no hay roles ni acciones sensibles, porque casi todas las personas del equipo hacen de todo.
 
-```ts
-export const confirmOrder = defineAction({
-	name: "orders.confirm",
-	input: z.object({ orderId: z.string() }),
-	run: async (input, ctx) => {
-		/* business rule only */
-	},
-});
-```
-
-`shared/actions` es lo único que las ejecuta:
-
-```
-execute(action, input, actor)
-  1. valida input contra el esquema       → inválido: se registra "invalid" y se corta
-  2. ¿el actor está en `users`?          → no: se registra "denied" y se corta
-  3. en una transacción: run() + registro "done"
-  4. si run() falla: se deshace y se registra "failed"
-```
-
-No hay roles ni acciones sensibles: cualquier usuario puede hacer cualquier acción. Casi todas las personas del equipo hacen de todo, y un sistema de roles sería burocracia.
-
-## Registro
-
-Una tabla, escrita solo por `shared/actions`. Nunca se modifica ni se borra.
-
-| Campo                    | Contenido                                      |
-| ------------------------ | ---------------------------------------------- |
-| `actor_type`, `actor_id` | Persona (`person`) o agente (`agent`), y cuál. |
-| `action`                 | Nombre, por ejemplo `orders.confirm`.          |
-| `input`                  | Los datos con que se pidió.                    |
-| `status`                 | `invalid`, `denied`, `done`, `failed`.         |
-| `result`                 | Resultado o error.                             |
-| `created_at`             | Cuándo.                                        |
+Todavía no hay una puerta única para las acciones ni registro de quién hizo qué. Ver "Lo que todavía no existe".
 
 ## Reservas de stock
 
@@ -104,25 +68,26 @@ Sumar una prenda a un pedido la reserva al instante, y en el vivo dos personas p
 
 Entran en la etapa 4.
 
-- Un agente es un actor más: tiene registro propio.
+- Un agente es un actor más, con identidad propia.
 - Sus herramientas son las acciones y consultas, generadas a partir de los mismos esquemas.
 - Lo que propone lo aprueba una persona antes de que pase.
 
 ## Consultas
 
-Las consultas también exigen ser usuario, pero no se registran. Si una consulta resulta sensible, se registra cuando aparezca esa necesidad.
+Las consultas también exigen ser usuario.
 
 ## Lo que todavía no existe
 
 Cada pieza entra cuando aparece la necesidad que dice la columna de la derecha.
 
-| Pieza                                   | Entra cuando                                                                                                                                                                                                                                    |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker y cola de tareas                 | Se construyen las boletas programadas y el recordatorio del lunes (etapa 2).                                                                                                                                                                    |
-| Eventos entre módulos (outbox)          | Un módulo tiene que reaccionar a lo que pasa en otro sin llamarlo directamente.                                                                                                                                                                 |
-| Capas dentro de un módulo               | El módulo crece y mezclar reglas con acceso a datos empieza a molestar.                                                                                                                                                                         |
-| Multiempresa                            | Se decide ofrecer Kation a las tiendas clientas con una base compartida.                                                                                                                                                                        |
-| Módulos opcionales                      | Una tienda necesita algo que otra no.                                                                                                                                                                                                           |
-| Otra forma de entrar (código por email) | Alguien que tiene que usar Kation no tiene cuenta de Google, por ejemplo una tienda clienta.                                                                                                                                                    |
-| Aprobación humana                       | Un agente empieza a actuar (etapa 4) o aparece una acción que no debe pasar sin que otra persona la vea. Ya pensado: solo aprueba una persona, nunca un agente; al aprobar se ejecuta contra el estado actual; el registro guarda quién aprobó. |
-| Roles                                   | Algo solo lo pueden hacer ciertas personas.                                                                                                                                                                                                     |
+| Pieza                                     | Entra cuando                                                                                                                                                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker y cola de tareas                   | Se construyen las boletas programadas y el recordatorio del lunes (etapa 2).                                                                                                                                                                          |
+| Eventos entre módulos (outbox)            | Un módulo tiene que reaccionar a lo que pasa en otro sin llamarlo directamente.                                                                                                                                                                       |
+| Capas dentro de un módulo                 | El módulo crece y mezclar reglas con acceso a datos empieza a molestar.                                                                                                                                                                               |
+| Multiempresa                              | Se decide ofrecer Kation a las tiendas clientas con una base compartida.                                                                                                                                                                              |
+| Módulos opcionales                        | Una tienda necesita algo que otra no.                                                                                                                                                                                                                 |
+| Otra forma de entrar (código por email)   | Alguien que tiene que usar Kation no tiene cuenta de Google, por ejemplo una tienda clienta.                                                                                                                                                          |
+| Aprobación humana                         | Un agente empieza a actuar (etapa 4) o aparece una acción que no debe pasar sin que otra persona la vea. Ya pensado: solo aprueba una persona, nunca un agente; al aprobar se ejecuta contra el estado actual; queda anotado quién aprobó.            |
+| Roles                                     | Algo solo lo pueden hacer ciertas personas.                                                                                                                                                                                                           |
+| Puerta única y registro de quién hizo qué | Llegan los agentes (etapa 4) o se pide saber quién hizo qué. Lo que se haga antes no queda anotado. Ya pensado: todas las acciones entran por un mismo lugar que valida, ejecuta y anota quién, qué, con qué datos y cuándo, en la misma transacción. |
