@@ -5,4 +5,8 @@ export const app = new Hono();
 
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
-export default { port: 3000, fetch: app.fetch };
+// One source of truth: the server listens where BETTER_AUTH_URL says.
+const url = new URL(auth.options.baseURL as string);
+const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+
+export default { port, fetch: app.fetch };

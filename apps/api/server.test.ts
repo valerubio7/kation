@@ -4,10 +4,14 @@ import { nonLocalHost } from "../../shared/db/local";
 
 // Fake values: set before the app (and so auth) is imported.
 process.env.BETTER_AUTH_SECRET = "test-secret-for-kation-0123456789abcdef";
-process.env.BETTER_AUTH_URL = "http://localhost:3000";
+process.env.BETTER_AUTH_URL = "http://localhost:3100";
 process.env.GOOGLE_CLIENT_ID = "test-client-id";
 process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
-const { app } = await import("./server");
+const { app, default: server } = await import("./server");
+
+test("the server listens on the port of BETTER_AUTH_URL", () => {
+	expect(server.port).toBe(3100);
+});
 
 test("auth health endpoint answers ok", async () => {
 	const res = await app.request("/api/auth/ok");
@@ -20,7 +24,7 @@ test("Google sign-in returns an authorization URL for our callback", async () =>
 		method: "POST",
 		headers: {
 			"content-type": "application/json",
-			origin: "http://localhost:3000",
+			origin: "http://localhost:3100",
 		},
 		body: JSON.stringify({ provider: "google", callbackURL: "/" }),
 	});
@@ -29,7 +33,7 @@ test("Google sign-in returns an authorization URL for our callback", async () =>
 	expect(url).toStartWith("https://accounts.google.com/");
 	expect(url).toContain("client_id=test-client-id");
 	expect(url).toContain(
-		"redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fapi%2Fauth%2Fcallback%2Fgoogle",
+		"redirect_uri=http%3A%2F%2Flocalhost%3A3100%2Fapi%2Fauth%2Fcallback%2Fgoogle",
 	);
 });
 
@@ -76,7 +80,7 @@ async function signInWithGoogle(c: Record<string, unknown>) {
 		method: "POST",
 		headers: {
 			"content-type": "application/json",
-			origin: "http://localhost:3000",
+			origin: "http://localhost:3100",
 		},
 		body: JSON.stringify({ provider: "google", callbackURL: "/" }),
 	});
@@ -141,7 +145,7 @@ test("email and password sign-up is disabled", async () => {
 		method: "POST",
 		headers: {
 			"content-type": "application/json",
-			origin: "http://localhost:3000",
+			origin: "http://localhost:3100",
 		},
 		body: JSON.stringify({
 			email: "e@example.com",
