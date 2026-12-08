@@ -6,10 +6,10 @@ Kation es la plataforma comercial propia de Importadora K y P. Une la operación
 
 ## Quién la usa
 
-| Cuándo | Quién | Para qué |
-|--------|-------|----------|
-| Hoy | El equipo de K y P | Reemplazar el sistema del proveedor actual. |
-| Más adelante | Las tiendas clientas de K y P | Una versión simple de la misma plataforma. |
+| Cuándo       | Quién                         | Para qué                                    |
+| ------------ | ----------------------------- | ------------------------------------------- |
+| Hoy          | El equipo de K y P            | Reemplazar el sistema del proveedor actual. |
+| Más adelante | Las tiendas clientas de K y P | Una versión simple de la misma plataforma.  |
 
 Por la segunda fila, Kation es **multiempresa desde el inicio**.
 
@@ -17,13 +17,13 @@ Por la segunda fila, Kation es **multiempresa desde el inicio**.
 
 Son la referencia de partida: guían el diseño y se revisan si la operación muestra que alguno no sirve.
 
-| # | Invariante | Qué significa en la práctica |
-|---|------------|------------------------------|
-| 1 | Multiempresa | Todo dato del negocio pertenece a exactamente una empresa. El aislamiento vive en el modelo de datos, no en filtros que alguien se puede olvidar. |
-| 2 | Un solo camino para toda acción | Una persona y un agente de IA hacen la misma acción (por ejemplo, "confirmar pedido") por el mismo punto de entrada, con la misma validación. No existe una "API aparte para la IA". |
-| 3 | Lo sensible lleva permiso y aprobación humana | Cada acción declara quién puede ejecutarla. Las acciones sensibles pueden quedar *pendientes de aprobación* hasta que una persona decida. |
-| 4 | Registro de quién hizo qué | Toda acción deja registro: empresa, actor (persona o agente), acción, datos de entrada, resultado y, si lo hay, quién aprobó. Sale del camino único del invariante 2, no de código agregado en cada función. |
-| 5 | Construir solo lo que hoy hace falta | Los procesos del negocio van a cambiar. Ningún módulo, opción o abstracción existe hasta que una necesidad real lo pida. |
+| #   | Invariante                                    | Qué significa en la práctica                                                                                                                                                                                 |
+| --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Multiempresa                                  | Todo dato del negocio pertenece a exactamente una empresa. El aislamiento vive en el modelo de datos, no en filtros que alguien se puede olvidar.                                                            |
+| 2   | Un solo camino para toda acción               | Una persona y un agente de IA hacen la misma acción (por ejemplo, "confirmar pedido") por el mismo punto de entrada, con la misma validación. No existe una "API aparte para la IA".                         |
+| 3   | Lo sensible lleva permiso y aprobación humana | Cada acción declara quién puede ejecutarla. Las acciones sensibles pueden quedar _pendientes de aprobación_ hasta que una persona decida.                                                                    |
+| 4   | Registro de quién hizo qué                    | Toda acción deja registro: empresa, actor (persona o agente), acción, datos de entrada, resultado y, si lo hay, quién aprobó. Sale del camino único del invariante 2, no de código agregado en cada función. |
+| 5   | Construir solo lo que hoy hace falta          | Los procesos del negocio van a cambiar. Ningún módulo, opción o abstracción existe hasta que una necesidad real lo pida.                                                                                     |
 
 ### El camino único de una acción
 
@@ -40,40 +40,40 @@ Los invariantes 2, 3 y 4 son tres vistas de este mismo camino.
 
 ## Forma posible (hipótesis, no compromisos)
 
-Estas áreas describen hacia dónde *podría* ir Kation. Sus nombres, límites y existencia pueden cambiar, unirse, dividirse o desaparecer.
+Estas áreas describen hacia dónde _podría_ ir Kation. Sus nombres, límites y existencia pueden cambiar, unirse, dividirse o desaparecer.
 
-| Área | Contenido posible |
-|------|-------------------|
-| Operación | Catálogo, stock, pedidos, cobros, envíos, conversaciones. |
-| Ciclo comercial con IA | Memoria de cada clienta, oportunidades, agentes, tareas para personas. |
+| Área                           | Contenido posible                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Operación                      | Catálogo, stock, pedidos, cobros, envíos, conversaciones.                                          |
+| Ciclo comercial con IA         | Memoria de cada clienta, oportunidades, agentes, tareas para personas.                             |
 | Módulos opcionales por empresa | Ventas en vivo, compras e importación, facturación, finanzas, indicadores, contenido y publicidad. |
 
 Nada de esta tabla se construye hasta que un proceso concreto lo necesite (invariante 5).
 
 ## Decisiones abiertas
 
-| Decisión | Estado |
-|----------|--------|
+| Decisión                                              | Estado                                                                                                                                                                                    |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Primer proceso a reemplazar del sistema del proveedor | Decidido: corte único, ver [Plan](#plan). Procesos relevados en [docs/kyp-process.md](docs/kyp-process.md): es referencia; cada proceso se valida con quien lo hace antes de construirlo. |
-| Stack tecnológico | Decidido: TypeScript con Bun, PostgreSQL, Hono, Drizzle, React, Better Auth. Hosting pendiente. Ver [arquitectura](docs/architecture.md). |
+| Stack tecnológico                                     | Decidido: TypeScript con Bun, PostgreSQL, Hono, Drizzle, React, Better Auth. Hosting pendiente. Ver [arquitectura](docs/architecture.md).                                                 |
 
 ## Plan
 
 Los procesos 1 a 5 de [docs/kyp-process.md](docs/kyp-process.md) forman un solo circuito (clienta → pedido → pago → despacho). Reemplazar una parte sola obligaría a cargar todo dos veces, así que PampaServers se deja **de una vez**, cuando las etapas 0 a 3 estén listas.
 
-| Etapa | Qué | Procesos |
-|-------|-----|----------|
-| 0 | Base: login, empresas, perfiles, camino único de acciones, registro | — |
-| 1 | Stock: artículos, variantes, carga al abrir un bulto, ubicaciones | 6 |
-| 2 | Circuito de venta: clientas, vivo, pedido, cuenta, cambios | 1, 2, 3, 4 |
-| 3 | Despacho y retiro | 5 |
-| — | **Corte: se deja PampaServers** | |
-| 4 | Atención por WhatsApp con agente, y reclamos | 7, 8 |
+| Etapa | Qué                                                                 | Procesos   |
+| ----- | ------------------------------------------------------------------- | ---------- |
+| 0     | Base: login, empresas, perfiles, camino único de acciones, registro | —          |
+| 1     | Stock: artículos, variantes, carga al abrir un bulto, ubicaciones   | 6          |
+| 2     | Circuito de venta: clientas, vivo, pedido, cuenta, cambios          | 1, 2, 3, 4 |
+| 3     | Despacho y retiro                                                   | 5          |
+| —     | **Corte: se deja PampaServers**                                     |            |
+| 4     | Atención por WhatsApp con agente, y reclamos                        | 7, 8       |
 
 Decisiones pendientes que frenan una etapa:
 
-| Decisión | Frena |
-|----------|-------|
+| Decisión                                             | Frena   |
+| ---------------------------------------------------- | ------- |
 | Lista de colores y convención de códigos de artículo | Etapa 1 |
-| Qué trae la boleta | Etapa 2 |
-| Tope para que atención resuelva reclamos sola | Etapa 4 |
+| Qué trae la boleta                                   | Etapa 2 |
+| Tope para que atención resuelva reclamos sola        | Etapa 4 |

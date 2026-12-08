@@ -44,13 +44,13 @@ El pedido es todo lo que una clienta va a recibir en un mismo envío, y tiene ci
 
 Los dos primeros estados admiten cualquier cambio. Desde que despacho toma el pedido, solo despacho puede devolverlo a Listo.
 
-| Estado | Qué significa | Quién actúa | Pasa al siguiente cuando |
-| --- | --- | --- | --- |
-| Abierto | La clienta suma y cambia prendas. Lo que está en el pedido queda reservado. | Clienta y atención | Se cumplen las cuatro condiciones |
-| Listo | Entró solo a la cola de despacho. | Despacho | Una persona de despacho lo toma |
-| En armado | Están buscando y embalando las prendas. | Despacho | El paquete queda cerrado, con video control |
-| Embalado | Espera al transporte o a que lo retiren. | Transporte o clienta | Sale con guía o lo retiran en el local |
-| Entregado | Terminó. | Nadie | Fin |
+| Estado    | Qué significa                                                               | Quién actúa          | Pasa al siguiente cuando                    |
+| --------- | --------------------------------------------------------------------------- | -------------------- | ------------------------------------------- |
+| Abierto   | La clienta suma y cambia prendas. Lo que está en el pedido queda reservado. | Clienta y atención   | Se cumplen las cuatro condiciones           |
+| Listo     | Entró solo a la cola de despacho.                                           | Despacho             | Una persona de despacho lo toma             |
+| En armado | Están buscando y embalando las prendas.                                     | Despacho             | El paquete queda cerrado, con video control |
+| Embalado  | Espera al transporte o a que lo retiren.                                    | Transporte o clienta | Sale con guía o lo retiran en el local      |
+| Entregado | Terminó.                                                                    | Nadie                | Fin                                         |
 
 ### Las cuatro condiciones para pasar a Listo
 
@@ -84,14 +84,14 @@ El pedido no guarda pagos. Los pagos están en la cuenta de la clienta, que mues
 
 Atención no recorre pedidos uno por uno: trabaja sobre listas que se calculan solas.
 
-| Lista | Qué contiene | Qué se hace |
-| --- | --- | --- |
-| Clientas que deben | Clientas con deuda en su cuenta | Cobrar antes del lunes |
-| Deuda vencida | Clientas que siguen debiendo después del corte | Reclamar el pago |
-| Pidió cerrar y le falta algo | Falta pago, datos de envío o mínimo | Resolver lo que falta |
-| Pagados que siguen sumando | Pedidos cubiertos por lo pagado, sin pedido de cierre | Nada; preguntarle si pasan 7 días |
-| Con reclamo | Pedidos entregados con un reclamo abierto | Resolver en 48 horas hábiles |
-| Altas por completar | Clientas con alta rápida que todavía no mandaron sus datos | Recordárselo cuando pagan o piden cerrar |
+| Lista                        | Qué contiene                                               | Qué se hace                              |
+| ---------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
+| Clientas que deben           | Clientas con deuda en su cuenta                            | Cobrar antes del lunes                   |
+| Deuda vencida                | Clientas que siguen debiendo después del corte             | Reclamar el pago                         |
+| Pidió cerrar y le falta algo | Falta pago, datos de envío o mínimo                        | Resolver lo que falta                    |
+| Pagados que siguen sumando   | Pedidos cubiertos por lo pagado, sin pedido de cierre      | Nada; preguntarle si pasan 7 días        |
+| Con reclamo                  | Pedidos entregados con un reclamo abierto                  | Resolver en 48 horas hábiles             |
+| Altas por completar          | Clientas con alta rápida que todavía no mandaron sus datos | Recordárselo cuando pagan o piden cerrar |
 
 ## Proceso 1: alta de clienta
 
@@ -143,11 +143,11 @@ El vivo tiene tres momentos: abrir el vivo, cargar pedidos mientras se vende, y 
 
 ### Durante
 
-| Función | Qué hace |
-| --- | --- |
-| Conducir | Muestra, vende y define el precio de cada prenda |
+| Función        | Qué hace                                               |
+| -------------- | ------------------------------------------------------ |
+| Conducir       | Muestra, vende y define el precio de cada prenda       |
 | Cargar pedidos | Lee el chat y suma cada prenda al pedido de la clienta |
-| Altas | Hace el proceso 1 con las clientas nuevas |
+| Altas          | Hace el proceso 1 con las clientas nuevas              |
 
 Una misma persona puede cubrir más de una función, salvo conducir y cargar pedidos.
 
@@ -204,27 +204,27 @@ Cada clienta tiene una sola cuenta: lo que compra suma a lo que debe y lo que tr
 
 La cuenta muestra un solo número: cuánto debe la clienta o cuánto tiene a favor. Los pagos no se asignan a un pedido.
 
-| Movimiento | Efecto en la cuenta |
-| --- | --- |
-| Compra una prenda | Suma a lo que debe |
-| Transfiere, incluida la seña | Resta de lo que debe |
-| Da de baja una prenda o se cancela un pedido | Resta de lo que debe |
+| Movimiento                                                   | Efecto en la cuenta  |
+| ------------------------------------------------------------ | -------------------- |
+| Compra una prenda                                            | Suma a lo que debe   |
+| Transfiere, incluida la seña                                 | Resta de lo que debe |
+| Da de baja una prenda o se cancela un pedido                 | Resta de lo que debe |
 | Una prenda no apareció, o un reclamo se resuelve con crédito | Resta de lo que debe |
-| K y P adelanta el envío | Suma a lo que debe |
+| K y P adelanta el envío                                      | Suma a lo que debe   |
 
 Para despachar hay una sola regla: lo que la clienta pagó tiene que cubrir todo lo que ya se le mandó más lo que pide mandar.
 
 Ejemplo, con una clienta nueva:
 
-| Qué pasa | Su cuenta queda |
-| --- | --- |
-| Se da de alta y paga la seña de $50.000 | $50.000 a favor |
-| Martes: compra por $100.000 | Debe $50.000 |
-| Miércoles: transfiere $50.000 | En cero |
-| Jueves: compra por $80.000 | Debe $80.000 |
-| Viernes: pide que le manden lo del martes | Sale: pagó $100.000 y eso cubre lo que sale |
-| Al despachar, K y P adelanta $8.000 de envío | Debe $88.000 |
-| Lunes: transfiere $88.000 | En cero |
+| Qué pasa                                     | Su cuenta queda                             |
+| -------------------------------------------- | ------------------------------------------- |
+| Se da de alta y paga la seña de $50.000      | $50.000 a favor                             |
+| Martes: compra por $100.000                  | Debe $50.000                                |
+| Miércoles: transfiere $50.000                | En cero                                     |
+| Jueves: compra por $80.000                   | Debe $80.000                                |
+| Viernes: pide que le manden lo del martes    | Sale: pagó $100.000 y eso cubre lo que sale |
+| Al despachar, K y P adelanta $8.000 de envío | Debe $88.000                                |
+| Lunes: transfiere $88.000                    | En cero                                     |
 
 Reglas:
 
@@ -245,11 +245,11 @@ Cualquier cambio es libre mientras el pedido esté Abierto o Listo; después dep
 
 **Dueña:** atención.
 
-| El pedido está | Qué se puede hacer | Cómo |
-| --- | --- | --- |
-| Abierto o Listo | Sumar, sacar o cambiar talle y color | Atención lo hace directo, sin pedir permiso |
-| En armado | Lo mismo, si el paquete todavía no está cerrado | Atención avisa y despacho lo devuelve a Listo. Recién ahí se hace el cambio |
-| Embalado o Entregado | Nada | Lo nuevo va a un pedido nuevo |
+| El pedido está       | Qué se puede hacer                              | Cómo                                                                        |
+| -------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| Abierto o Listo      | Sumar, sacar o cambiar talle y color            | Atención lo hace directo, sin pedir permiso                                 |
+| En armado            | Lo mismo, si el paquete todavía no está cerrado | Atención avisa y despacho lo devuelve a Listo. Recién ahí se hace el cambio |
+| Embalado o Entregado | Nada                                            | Lo nuevo va a un pedido nuevo                                               |
 
 Después de un cambio, tres cosas pasan solas:
 
@@ -303,10 +303,10 @@ Es el mismo proceso. Cuando el pedido queda Embalado, la clienta recibe el aviso
 
 ### Envíos
 
-| Quién paga el envío | A dónde va | Transporte |
-| --- | --- | --- |
-| K y P, cuando es gratis | Siempre a sucursal | Vía Cargo; si no hay sucursal cerca, Correo Argentino |
-| La clienta | A donde ella quiera: sucursal o domicilio | El que ella elija |
+| Quién paga el envío     | A dónde va                                | Transporte                                            |
+| ----------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| K y P, cuando es gratis | Siempre a sucursal                        | Vía Cargo; si no hay sucursal cerca, Correo Argentino |
+| La clienta              | A donde ella quiera: sucursal o domicilio | El que ella elija                                     |
 
 Hay otros transportes para casos o lugares puntuales.
 
@@ -323,11 +323,11 @@ La mercadería tiene tres situaciones, en bulto, en estantería y reservada, y s
 
 &#91;embedded content: stock · situaciones de la mercadería\]
 
-| Situación | Qué se sabe de ella | Se puede vender |
-| --- | --- | --- |
-| En bulto | Artículo y cantidad total, según el packing list | No |
-| En estantería | Talle, color, cantidad y ubicación | Sí |
-| Reservada | Está en un pedido abierto, listo o en armado | No, ya tiene dueña |
+| Situación     | Qué se sabe de ella                              | Se puede vender    |
+| ------------- | ------------------------------------------------ | ------------------ |
+| En bulto      | Artículo y cantidad total, según el packing list | No                 |
+| En estantería | Talle, color, cantidad y ubicación               | Sí                 |
+| Reservada     | Está en un pedido abierto, listo o en armado     | No, ya tiene dueña |
 
 ### Abrir un bulto
 
@@ -354,14 +354,14 @@ Reglas:
 
 Esta convención es una propuesta. Queda a definir más adelante.
 
-| Dato | Cómo se define | Ejemplo |
-| --- | --- | --- |
-| Código del artículo | Tres letras de la categoría y un número correlativo que asigna el sistema. No cambia nunca | VES-012 |
-| Nombre | El que se usa en el vivo. No se repite entre artículos | VESTIDO HIBISCO |
-| Variante | Talle y color, como datos aparte del código | 3XL, rojo |
-| Código del proveedor | Dato del artículo, para reconocerlo en el packing list | El que venga en la factura |
-| Clasificación | Categoría, temporada, outlet y fecha de ingreso, como datos para filtrar | Vestido, verano, no outlet, dic 2026 |
-| Ubicación | Estantería y nivel | B-3 |
+| Dato                 | Cómo se define                                                                             | Ejemplo                              |
+| -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------ |
+| Código del artículo  | Tres letras de la categoría y un número correlativo que asigna el sistema. No cambia nunca | VES-012                              |
+| Nombre               | El que se usa en el vivo. No se repite entre artículos                                     | VESTIDO HIBISCO                      |
+| Variante             | Talle y color, como datos aparte del código                                                | 3XL, rojo                            |
+| Código del proveedor | Dato del artículo, para reconocerlo en el packing list                                     | El que venga en la factura           |
+| Clasificación        | Categoría, temporada, outlet y fecha de ingreso, como datos para filtrar                   | Vestido, verano, no outlet, dic 2026 |
+| Ubicación            | Estantería y nivel                                                                         | B-3                                  |
 
 El código solo lleva la categoría, que no cambia, para que sea fácil de recordar y de decir en voz alta. Lo que hoy se marca con un prefijo, como NA, pasa a ser un dato del artículo.
 
@@ -398,15 +398,15 @@ Casi todos los mensajes de una clienta piden una de siete cosas, y cada una se r
 
 **Dueña:** atención.
 
-| La clienta dice | Qué se hace | Dónde está definido |
-| --- | --- | --- |
-| Quiero comprar, soy nueva | Alta | Proceso 1 |
-| Manda un comprobante | Registrar el pago | Proceso 3 |
-| Quiero sumar, sacar o cambiar | Editar el pedido | Proceso 4 |
-| Cerrá mi bolsa, despachame | Anotar el pedido de cierre y decirle qué falta, si falta algo | El pedido y sus estados |
-| Dónde está mi pedido | Responder con el estado y el comprobante de envío | Proceso 5 |
-| Me llegó mal, me falta algo | Abrir un reclamo | Proceso 8 |
-| Una duda sobre precios, talles u horarios | Responder | — |
+| La clienta dice                           | Qué se hace                                                   | Dónde está definido     |
+| ----------------------------------------- | ------------------------------------------------------------- | ----------------------- |
+| Quiero comprar, soy nueva                 | Alta                                                          | Proceso 1               |
+| Manda un comprobante                      | Registrar el pago                                             | Proceso 3               |
+| Quiero sumar, sacar o cambiar             | Editar el pedido                                              | Proceso 4               |
+| Cerrá mi bolsa, despachame                | Anotar el pedido de cierre y decirle qué falta, si falta algo | El pedido y sus estados |
+| Dónde está mi pedido                      | Responder con el estado y el comprobante de envío             | Proceso 5               |
+| Me llegó mal, me falta algo               | Abrir un reclamo                                              | Proceso 8               |
+| Una duda sobre precios, talles u horarios | Responder                                                     | —                       |
 
 ### Cómo se trabaja
 
@@ -421,12 +421,12 @@ Casi todos los mensajes de una clienta piden una de siete cosas, y cada una se r
 
 Van escritos con la voz de Katia y nadie los arma a mano.
 
-| Cuándo | Mensaje |
-| --- | --- |
-| A la hora de envío configurada, después de un vivo | Boleta |
-| Lunes a la mañana | Recordatorio de pago a las clientas que deben |
-| Un pedido de retiro en local queda embalado | Aviso de que puede pasar a retirarlo |
-| Se carga el comprobante de envío | Foto del comprobante |
+| Cuándo                                             | Mensaje                                       |
+| -------------------------------------------------- | --------------------------------------------- |
+| A la hora de envío configurada, después de un vivo | Boleta                                        |
+| Lunes a la mañana                                  | Recordatorio de pago a las clientas que deben |
+| Un pedido de retiro en local queda embalado        | Aviso de que puede pasar a retirarlo          |
+| Se carga el comprobante de envío                   | Foto del comprobante                          |
 
 El video control no es automático: lo manda por WhatsApp quien embala.
 
@@ -444,11 +444,11 @@ Un reclamo es una nota sobre un pedido entregado, con uno de tres motivos y una 
 
 **Dueña:** atención.&#32;
 
-| Motivo | Qué se le pide a la clienta |
-| --- | --- |
-| Falla en una prenda que no era de outlet | Foto de la falla |
-| Faltó una prenda o llegó otra | Foto de lo recibido; se compara con el video control |
-| Problema con el envío | Número de guía |
+| Motivo                                   | Qué se le pide a la clienta                          |
+| ---------------------------------------- | ---------------------------------------------------- |
+| Falla en una prenda que no era de outlet | Foto de la falla                                     |
+| Faltó una prenda o llegó otra            | Foto de lo recibido; se compara con el video control |
+| Problema con el envío                    | Número de guía                                       |
 
 Soluciones que se le ofrecen:
 
@@ -469,25 +469,25 @@ Reglas:
 
 Cada proceso tiene una sola función dueña, y cuatro perfiles de permiso alcanzan para toda la empresa.
 
-| Proceso | Función dueña | Empieza cuando | Termina cuando |
-| --- | --- | --- | --- |
-| 1. Alta | Altas | Escribe una clienta nueva | Datos completos en la ficha |
-| 2. Vivo | Carga de pedidos | Se abre el vivo | Vivo cerrado y boletas programadas |
-| 3. Cobro | Atención | Llega un comprobante | El pago figura en la cuenta de la clienta |
-| 4. Cambios | Atención | La clienta pide un cambio | Pedido actualizado y total enviado |
-| 5. Despacho | Despacho | El pedido pasa a Listo | Comprobante de envío cargado o retiro |
-| 6. Stock | Control de stock | Llega un bulto | Contado, cargado y ubicado |
-| 7. Atención | Atención | Entra un mensaje | La conversación no espera nada de K y P |
-| 8. Reclamos | Atención | La clienta reclama | Solución aplicada y avisada |
+| Proceso     | Función dueña    | Empieza cuando            | Termina cuando                            |
+| ----------- | ---------------- | ------------------------- | ----------------------------------------- |
+| 1. Alta     | Altas            | Escribe una clienta nueva | Datos completos en la ficha               |
+| 2. Vivo     | Carga de pedidos | Se abre el vivo           | Vivo cerrado y boletas programadas        |
+| 3. Cobro    | Atención         | Llega un comprobante      | El pago figura en la cuenta de la clienta |
+| 4. Cambios  | Atención         | La clienta pide un cambio | Pedido actualizado y total enviado        |
+| 5. Despacho | Despacho         | El pedido pasa a Listo    | Comprobante de envío cargado o retiro     |
+| 6. Stock    | Control de stock | Llega un bulto            | Contado, cargado y ubicado                |
+| 7. Atención | Atención         | Entra un mensaje          | La conversación no espera nada de K y P   |
+| 8. Reclamos | Atención         | La clienta reclama        | Solución aplicada y avisada               |
 
 ### Perfiles de permiso
 
-| Perfil | Qué puede hacer |
-| --- | --- |
-| Vivo | Abrir y cerrar vivos, cargar pedidos, dar altas |
-| Atención | Todo sobre clientas y pedidos abiertos o listos, registrar pagos, reclamos hasta el tope |
-| Despacho y stock | Tomar, armar y entregar pedidos; cargar y ubicar stock |
-| Administración | Precios, cuentas, reclamos sobre el tope, usuarios |
+| Perfil           | Qué puede hacer                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| Vivo             | Abrir y cerrar vivos, cargar pedidos, dar altas                                          |
+| Atención         | Todo sobre clientas y pedidos abiertos o listos, registrar pagos, reclamos hasta el tope |
+| Despacho y stock | Tomar, armar y entregar pedidos; cargar y ubicar stock                                   |
+| Administración   | Precios, cuentas, reclamos sobre el tope, usuarios                                       |
 
 - Cada persona entra con su usuario, también en las computadoras compartidas, para saber quién hizo qué.
 - No existe el permiso de "reabrir". Lo que se puede cambiar lo define el estado del pedido.
@@ -496,21 +496,21 @@ Cada proceso tiene una sola función dueña, y cuatro perfiles de permiso alcanz
 
 Trece piezas del sistema actual dejan de hacer falta cuando el proceso se simplifica.
 
-| Tema | Hoy | Propuesto |
-| --- | --- | --- |
-| Qué se sigue | Bolsa del vivo, pedido por vivo, grupo y ticket | Un solo pedido |
-| Estados | Unos 13 de ticket, más 3 de pago | 5 y cancelado; el pago no es un estado |
-| Tipos de ticket | 11 | Ninguno; el reclamo es una nota del pedido |
-| Después del vivo | 12 horas para confirmar, sin poder dar de baja | Boleta automática y cambios libres |
-| Seña | Caso aparte, que confunde al pagar el total | Primer movimiento de la cuenta de la clienta |
-| Datos de envío | Se piden al momento de despachar | Una vez, en el alta |
-| Pase a despacho | Lo hace atención a mano | Automático |
-| Comprobantes | Grupo de WhatsApp y carga manual | Guardados en la cuenta de la clienta |
-| Cambios con el pedido pagado | Solo Katia y Barbi pueden reabrir | Atención, hasta que esté embalado |
-| Stock nuevo | "Variante sin atributos", prefijo NA, conteos por WhatsApp | En bulto o en estantería |
-| Descuentos del vivo | La lista se arma aparte al terminar | Sale del cierre del vivo |
-| Usuarios | 17 usuarios, 8 administradores, 7 áreas | 4 perfiles, 2 administradoras |
-| Pagos | Se anotan pedido por pedido, con el saldo a favor aparte | Una cuenta por clienta, con un solo número |
+| Tema                         | Hoy                                                        | Propuesto                                    |
+| ---------------------------- | ---------------------------------------------------------- | -------------------------------------------- |
+| Qué se sigue                 | Bolsa del vivo, pedido por vivo, grupo y ticket            | Un solo pedido                               |
+| Estados                      | Unos 13 de ticket, más 3 de pago                           | 5 y cancelado; el pago no es un estado       |
+| Tipos de ticket              | 11                                                         | Ninguno; el reclamo es una nota del pedido   |
+| Después del vivo             | 12 horas para confirmar, sin poder dar de baja             | Boleta automática y cambios libres           |
+| Seña                         | Caso aparte, que confunde al pagar el total                | Primer movimiento de la cuenta de la clienta |
+| Datos de envío               | Se piden al momento de despachar                           | Una vez, en el alta                          |
+| Pase a despacho              | Lo hace atención a mano                                    | Automático                                   |
+| Comprobantes                 | Grupo de WhatsApp y carga manual                           | Guardados en la cuenta de la clienta         |
+| Cambios con el pedido pagado | Solo Katia y Barbi pueden reabrir                          | Atención, hasta que esté embalado            |
+| Stock nuevo                  | "Variante sin atributos", prefijo NA, conteos por WhatsApp | En bulto o en estantería                     |
+| Descuentos del vivo          | La lista se arma aparte al terminar                        | Sale del cierre del vivo                     |
+| Usuarios                     | 17 usuarios, 8 administradores, 7 áreas                    | 4 perfiles, 2 administradoras                |
+| Pagos                        | Se anotan pedido por pedido, con el saldo a favor aparte   | Una cuenta por clienta, con un solo número   |
 
 ### Lo que se puede aplicar antes de tener Kation
 
@@ -524,21 +524,21 @@ Trece piezas del sistema actual dejan de hacer falta cuando el proceso se simpli
 
 Estos puntos cambian el código según lo que se decida; cada uno trae una recomendación.
 
-| Decisión | Recomendación | Riesgo o duda |
-| --- | --- | --- |
-| Cambios y bajas libres hasta que despacho toma el pedido | Decidido: sí, sin plazo, contando las bajas de cada clienta | Más prendas reservadas en el vivo que después se caen |
-| Pedido impago después del lunes | Al cargar solo se avisa. Las prendas siguen reservadas hasta que K y P cancela el pedido por impago | Falta definir quién cancela y a los cuántos días |
-| Seña de una clienta nueva que no llega a comprar | Queda a favor en su cuenta y se devuelve si la pide | Altas que ocupan tiempo y no compran |
-| Compra mínima de $70.000 | Por pedido: cada envío llega a $70.000, también cuando se despacha una parte | Confirmar si deja de valer que quien ya despachó esa semana no necesita mínimo |
-| Dónde ve atención la cuenta activa | Administración marca la cuenta activa y atención pasa esa | Falta definir quién la cambia |
-| Precio del vivo fuera del vivo | Vale por cualquier canal hasta las 18 del día siguiente | Puede bajar la audiencia del vivo |
-| Control de pagos | Vale el comprobante. Sugerencia: una vez por semana, comparar el total registrado con lo que entró en cada cuenta | Sin ningún control, un comprobante falso no se descubre |
-| Tope para que atención resuelva reclamos sola | Fijar un monto | Sin tope, todo reclamo sube a administración |
-| Prenda que no aparece al armar | Decidido: lo resuelve despacho en el momento, mandando sin la prenda o hablando antes con la clienta | Sin un criterio escrito, cada una puede resolverlo distinto |
-| Costo del envío por debajo de $250.000 | Pago en destino: no se cobra. Si lo adelanta K y P: se carga en su cuenta al despachar | Falta definir si se cobra en el momento o con el corte del lunes |
-| Qué trae la boleta | A definir más adelante | Varias reglas de cobro dependen de este contenido |
-| Convención de códigos de artículo | Propuesta: tres letras de la categoría y un número, como VES-012 | A definir más adelante |
-| Lista de colores y equivalencias de talles | Armar una vez la lista de colores y la tabla de números a letras | Falta definir quién las arma y quién las mantiene |
+| Decisión                                                 | Recomendación                                                                                                     | Riesgo o duda                                                                  |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Cambios y bajas libres hasta que despacho toma el pedido | Decidido: sí, sin plazo, contando las bajas de cada clienta                                                       | Más prendas reservadas en el vivo que después se caen                          |
+| Pedido impago después del lunes                          | Al cargar solo se avisa. Las prendas siguen reservadas hasta que K y P cancela el pedido por impago               | Falta definir quién cancela y a los cuántos días                               |
+| Seña de una clienta nueva que no llega a comprar         | Queda a favor en su cuenta y se devuelve si la pide                                                               | Altas que ocupan tiempo y no compran                                           |
+| Compra mínima de $70.000                                 | Por pedido: cada envío llega a $70.000, también cuando se despacha una parte                                      | Confirmar si deja de valer que quien ya despachó esa semana no necesita mínimo |
+| Dónde ve atención la cuenta activa                       | Administración marca la cuenta activa y atención pasa esa                                                         | Falta definir quién la cambia                                                  |
+| Precio del vivo fuera del vivo                           | Vale por cualquier canal hasta las 18 del día siguiente                                                           | Puede bajar la audiencia del vivo                                              |
+| Control de pagos                                         | Vale el comprobante. Sugerencia: una vez por semana, comparar el total registrado con lo que entró en cada cuenta | Sin ningún control, un comprobante falso no se descubre                        |
+| Tope para que atención resuelva reclamos sola            | Fijar un monto                                                                                                    | Sin tope, todo reclamo sube a administración                                   |
+| Prenda que no aparece al armar                           | Decidido: lo resuelve despacho en el momento, mandando sin la prenda o hablando antes con la clienta              | Sin un criterio escrito, cada una puede resolverlo distinto                    |
+| Costo del envío por debajo de $250.000                   | Pago en destino: no se cobra. Si lo adelanta K y P: se carga en su cuenta al despachar                            | Falta definir si se cobra en el momento o con el corte del lunes               |
+| Qué trae la boleta                                       | A definir más adelante                                                                                            | Varias reglas de cobro dependen de este contenido                              |
+| Convención de códigos de artículo                        | Propuesta: tres letras de la categoría y un número, como VES-012                                                  | A definir más adelante                                                         |
+| Lista de colores y equivalencias de talles               | Armar una vez la lista de colores y la tabla de números a letras                                                  | Falta definir quién las arma y quién las mantiene                              |
 
 ## Riesgos y validación
 
@@ -553,13 +553,13 @@ El diseño sale de lo que se conoce de la operación, no de verla en persona, as
 
 ### Qué validar y con quién
 
-| Proceso | Con quién | Pregunta |
-| --- | --- | --- |
-| Vivo | Quien carga pedidos | Qué errores de carga se repiten y cómo evitarlos al cargar |
-| Cobro | Quien carga | Cuántos comprobantes falsos o repetidos hubo en el último año |
-| Despacho | Equipo de despacho | Dónde se pierde tiempo: buscar, controlar o esperar datos |
-| Stock | Control de stock | Si se puede cargar desde el celular frente a la estantería |
-| Atención | Quien atiende | Qué mensajes no entran en los siete tipos |
+| Proceso  | Con quién           | Pregunta                                                      |
+| -------- | ------------------- | ------------------------------------------------------------- |
+| Vivo     | Quien carga pedidos | Qué errores de carga se repiten y cómo evitarlos al cargar    |
+| Cobro    | Quien carga         | Cuántos comprobantes falsos o repetidos hubo en el último año |
+| Despacho | Equipo de despacho  | Dónde se pierde tiempo: buscar, controlar o esperar datos     |
+| Stock    | Control de stock    | Si se puede cargar desde el celular frente a la estantería    |
+| Atención | Quien atiende       | Qué mensajes no entran en los siete tipos                     |
 
 ### Cómo saber si funciona
 

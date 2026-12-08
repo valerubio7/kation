@@ -4,15 +4,17 @@ Cómo está armado Kation por dentro. Concreta los invariantes del [README](../R
 
 ## Stack
 
-| Pieza | Elección | Por qué |
-|-------|----------|---------|
-| Lenguaje y runtime | TypeScript sobre Bun | Un solo lenguaje para servidor y pantallas. Bun trae ejecutor, gestor de paquetes, workspaces y `bun test` en una sola herramienta. |
-| Base de datos | PostgreSQL | Relacional y con transacciones, así el cambio y su registro se guardan juntos o no se guarda ninguno. Tiene *row-level security* para aislar empresas. |
-| Validación | Zod | El esquema de entrada de cada acción sirve dos veces: valida lo que manda una persona y describe la herramienta que usa un agente. Es el invariante 2 hecho código. |
-| Framework HTTP | Hono | Corre nativo en Bun, es chico y valida con Zod. Su cliente tipado deja que las pantallas llamen a la API sin escribir los tipos dos veces. |
-| Acceso a datos | Drizzle ORM, driver `Bun.SQL` | Se escribe casi como SQL, con tipos. Define las políticas de *row-level security* junto a cada tabla y genera las migraciones (`drizzle-kit`). |
-| Pantallas | React + Vite, TanStack Router y TanStack Query | Pantallas internas detrás de login: no necesitan render en servidor. Rutas tipadas y caché de datos sin armarla a mano. |
-| Login | Better Auth, con "Entrar con Google" | Librería TypeScript que guarda usuarios y sesiones en nuestra propia base, sin servicio externo. El equipo ya usa cuentas de Google: nadie maneja contraseñas y no hace falta mandar emails. Solo resuelve identidad: empresas, membresías y roles son tablas nuestras, porque los roles están atados a las acciones. |
+| Pieza                 | Elección                                       | Por qué                                                                                                                                                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lenguaje y runtime    | TypeScript sobre Bun                           | Un solo lenguaje para servidor y pantallas. Bun trae ejecutor, gestor de paquetes, workspaces y `bun test` en una sola herramienta.                                                                                                                                                                                   |
+| Base de datos         | PostgreSQL                                     | Relacional y con transacciones, así el cambio y su registro se guardan juntos o no se guarda ninguno. Tiene _row-level security_ para aislar empresas.                                                                                                                                                                |
+| Validación            | Zod                                            | El esquema de entrada de cada acción sirve dos veces: valida lo que manda una persona y describe la herramienta que usa un agente. Es el invariante 2 hecho código.                                                                                                                                                   |
+| Framework HTTP        | Hono                                           | Corre nativo en Bun, es chico y valida con Zod. Su cliente tipado deja que las pantallas llamen a la API sin escribir los tipos dos veces.                                                                                                                                                                            |
+| Acceso a datos        | Drizzle ORM, driver `Bun.SQL`                  | Se escribe casi como SQL, con tipos. Define las políticas de _row-level security_ junto a cada tabla y genera las migraciones (`drizzle-kit`).                                                                                                                                                                        |
+| Pantallas             | React + Vite, TanStack Router y TanStack Query | Pantallas internas detrás de login: no necesitan render en servidor. Rutas tipadas y caché de datos sin armarla a mano.                                                                                                                                                                                               |
+| Login                 | Better Auth, con "Entrar con Google"           | Librería TypeScript que guarda usuarios y sesiones en nuestra propia base, sin servicio externo. El equipo ya usa cuentas de Google: nadie maneja contraseñas y no hace falta mandar emails. Solo resuelve identidad: empresas, membresías y roles son tablas nuestras, porque los roles están atados a las acciones. |
+| Formato y linter      | Biome                                          | Una sola herramienta para las dos cosas, casi sin configuración. Los tipos los sigue chequeando TypeScript.                                                                                                                                                                                                           |
+| Base para desarrollar | PostgreSQL 18 con Docker Compose               | Todos levantan la misma versión con un comando, y borrarla para empezar de cero es otro.                                                                                                                                                                                                                              |
 
 Pendiente: hosting.
 
@@ -36,6 +38,8 @@ kation/
 └── docs/
 ```
 
+Es un solo proyecto: un `package.json` en la raíz y las carpetas son solo carpetas. `apps/web` tiene su propia configuración de TypeScript para que el código del navegador y el del servidor no se mezclen. Si los límites entre módulos se rompen seguido, se pasa a workspaces de Bun (un `package.json` por carpeta), sin mover nada.
+
 Reglas:
 
 - `apps/` no tiene reglas de negocio. Solo arma el actor y la empresa, y llama a una acción o una consulta.
@@ -45,16 +49,16 @@ Reglas:
 
 ## Conceptos
 
-| Concepto | Qué es |
-|----------|--------|
-| Empresa | K y P, y más adelante cada tienda clienta. Todo dato del negocio pertenece a una. |
-| Persona | Un usuario humano. Puede pertenecer a varias empresas. Entrar con Google solo prueba quién es: sin una membresía dada de alta en una empresa, no ve ni hace nada. |
-| Agente | Un actor de IA con identidad propia dentro de **una** empresa. No hereda los permisos de nadie. |
-| Rol | Conjunto de acciones permitidas dentro de una empresa. Se asigna a personas y agentes. |
-| Acción | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de una acción ya registrada (la boleta sale porque alguien cerró el vivo). |
-| Consulta | Algo que solo lee. |
-| Aprobación | Una acción sensible que espera la decisión de una persona. |
-| Registro | La constancia de cada intento de acción y su resultado. |
+| Concepto   | Qué es                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Empresa    | K y P, y más adelante cada tienda clienta. Todo dato del negocio pertenece a una.                                                                                                                                              |
+| Persona    | Un usuario humano. Puede pertenecer a varias empresas. Entrar con Google solo prueba quién es: sin una membresía dada de alta en una empresa, no ve ni hace nada.                                                              |
+| Agente     | Un actor de IA con identidad propia dentro de **una** empresa. No hereda los permisos de nadie.                                                                                                                                |
+| Rol        | Conjunto de acciones permitidas dentro de una empresa. Se asigna a personas y agentes.                                                                                                                                         |
+| Acción     | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de una acción ya registrada (la boleta sale porque alguien cerró el vivo). |
+| Consulta   | Algo que solo lee.                                                                                                                                                                                                             |
+| Aprobación | Una acción sensible que espera la decisión de una persona.                                                                                                                                                                     |
+| Registro   | La constancia de cada intento de acción y su resultado.                                                                                                                                                                        |
 
 ## El camino único de una acción
 
@@ -62,10 +66,12 @@ Cada módulo declara sus acciones así (ilustrativo):
 
 ```ts
 export const confirmOrder = defineAction({
-  name: "orders.confirm",
-  input: z.object({ orderId: z.string() }),
-  requiresApproval: (input, ctx) => false,
-  run: async (input, ctx) => { /* business rule only */ },
+	name: "orders.confirm",
+	input: z.object({ orderId: z.string() }),
+	requiresApproval: (input, ctx) => false,
+	run: async (input, ctx) => {
+		/* business rule only */
+	},
 });
 ```
 
@@ -90,21 +96,21 @@ Reglas de la aprobación:
 
 Una tabla, escrita solo por `shared/actions`. Nunca se modifica ni se borra.
 
-| Campo | Contenido |
-|-------|-----------|
-| `company_id` | En qué empresa pasó. |
-| `actor_type`, `actor_id` | Persona (`person`) o agente (`agent`), y cuál. |
-| `action` | Nombre, por ejemplo `orders.confirm`. |
-| `input` | Los datos con que se pidió. |
-| `status` | `invalid`, `denied`, `pending`, `done`, `failed`. |
-| `result` | Resultado o error. |
-| `approved_by` | La persona que aprobó, si hubo aprobación. |
-| `created_at` | Cuándo. |
+| Campo                    | Contenido                                         |
+| ------------------------ | ------------------------------------------------- |
+| `company_id`             | En qué empresa pasó.                              |
+| `actor_type`, `actor_id` | Persona (`person`) o agente (`agent`), y cuál.    |
+| `action`                 | Nombre, por ejemplo `orders.confirm`.             |
+| `input`                  | Los datos con que se pidió.                       |
+| `status`                 | `invalid`, `denied`, `pending`, `done`, `failed`. |
+| `result`                 | Resultado o error.                                |
+| `approved_by`            | La persona que aprobó, si hubo aprobación.        |
+| `created_at`             | Cuándo.                                           |
 
 ## Multiempresa
 
 - Toda tabla del negocio tiene `company_id`.
-- PostgreSQL aplica *row-level security* en esas tablas: cada transacción fija la empresa actual y la base solo deja ver y tocar sus filas.
+- PostgreSQL aplica _row-level security_ en esas tablas: cada transacción fija la empresa actual y la base solo deja ver y tocar sus filas.
 - La aplicación se conecta con un usuario de base sin permiso para saltear esa regla.
 
 Así, un olvido en una consulta devuelve vacío en vez de datos de otra empresa.
@@ -127,10 +133,10 @@ Las consultas también chequean permiso y quedan aisladas por empresa, pero no s
 
 Cada pieza entra cuando aparece la necesidad que dice la columna de la derecha.
 
-| Pieza | Entra cuando |
-|-------|--------------|
-| Worker y cola de tareas | Se construyen las boletas programadas y el recordatorio del lunes (etapa 2). |
-| Eventos entre módulos (outbox) | Un módulo tiene que reaccionar a lo que pasa en otro sin llamarlo directamente. |
-| Capas dentro de un módulo | El módulo crece y mezclar reglas con acceso a datos empieza a molestar. |
-| Módulos opcionales por empresa | Una empresa necesita algo que otra no. |
+| Pieza                                   | Entra cuando                                                                                 |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Worker y cola de tareas                 | Se construyen las boletas programadas y el recordatorio del lunes (etapa 2).                 |
+| Eventos entre módulos (outbox)          | Un módulo tiene que reaccionar a lo que pasa en otro sin llamarlo directamente.              |
+| Capas dentro de un módulo               | El módulo crece y mezclar reglas con acceso a datos empieza a molestar.                      |
+| Módulos opcionales por empresa          | Una empresa necesita algo que otra no.                                                       |
 | Otra forma de entrar (código por email) | Alguien que tiene que usar Kation no tiene cuenta de Google, por ejemplo una tienda clienta. |
