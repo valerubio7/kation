@@ -6,7 +6,7 @@
 		"check": "biome check . && tsc --noEmit",
 		"dev": "bun --hot apps/api/server.ts",
 		"db:reset": "bun shared/db/reset.ts",
-		"setup": "bun shared/db/setup.ts",
+		"user:add": "bun shared/db/add-user.ts",
 		"format": "biome check --write ."
 	},
 	"devDependencies": {

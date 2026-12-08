@@ -8,14 +8,14 @@ if (!url) throw new Error("DATABASE_URL is not set");
 if (nonLocalHost(url)) throw new Error("Tests only run on a local database.");
 const sql = postgres(url);
 
-// setup needs an empty database: this test file must not run alongside
-// other writers (bun test runs files serially by default).
+// Asserts exact table contents: must not run alongside other writers
+// (bun test runs files serially by default).
 async function clean() {
 	await sql`delete from users`;
 }
 
 async function run(...args: string[]) {
-	const p = Bun.spawn(["bun", "shared/db/setup.ts", ...args], {
+	const p = Bun.spawn(["bun", "shared/db/add-user.ts", ...args], {
 		stdout: "pipe",
 		stderr: "pipe",
 	});
@@ -38,7 +38,7 @@ test.each([[[]], [["Ada"]], [["   ", "ada@example.com"]], [["Ada", "   "]]])(
 		expect(await run(...args)).toEqual({
 			code: 1,
 			stdout: "",
-			stderr: 'Usage: bun run setup "<name>" <email>\n',
+			stderr: 'Usage: bun run user:add "<name>" <email>\n',
 		});
 		expect((await sql`select 1 from users`).length).toBe(0);
 	},
@@ -56,24 +56,27 @@ test.each(["rubiovalentin01", "a b@example.com", "@example.com", "ada@"])(
 	},
 );
 
-test("setup creates a verified, lowercased user, then refuses a second run", async () => {
+test("adds verified, lowercased users, one per email", async () => {
 	expect(await run("  Ada ", "  Ada@Example.COM ")).toEqual({
 		code: 0,
 		stdout: "Created user Ada ada@example.com.\n",
 		stderr: "",
 	});
-	const rows = await sql`select name, email, email_verified from users`;
-	expect(rows.map((r) => ({ ...r }))).toEqual([
-		{ name: "Ada", email: "ada@example.com", email_verified: true },
-	]);
-
-	expect(await run("Bob", "x@example.com")).toEqual({
+	expect(await run("Bob", "bob@example.com")).toEqual({
+		code: 0,
+		stdout: "Created user Bob bob@example.com.\n",
+		stderr: "",
+	});
+	expect(await run("Other Ada", "ADA@example.com")).toEqual({
 		code: 1,
 		stdout: "",
-		stderr: "Already set up: a user exists.\n",
+		stderr: "User already exists: ada@example.com\n",
 	});
-	expect((await sql`select email from users`).map((r) => r.email)).toEqual([
-		"ada@example.com",
+	const rows =
+		await sql`select name, email, email_verified from users order by email`;
+	expect(rows.map((r) => ({ ...r }))).toEqual([
+		{ name: "Ada", email: "ada@example.com", email_verified: true },
+		{ name: "Bob", email: "bob@example.com", email_verified: true },
 	]);
 });
 

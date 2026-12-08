@@ -47,12 +47,12 @@ Reglas:
 
 ## Conceptos
 
-| Concepto | Qué es                                                                                                                                                                                                            |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Persona  | Un usuario humano, cuyo email está en `users`. Entrar con Google solo prueba quién es: si su email no está en `users`, no puede entrar.                                                                           |
-| Agente   | Un actor de IA con identidad propia. Todavía no existe: entra en la etapa 4, junto con la aprobación humana.                                                                                                      |
-| Acción   | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de otra acción (la boleta sale porque alguien cerró el vivo). |
-| Consulta | Algo que solo lee.                                                                                                                                                                                                |
+| Concepto | Qué es                                                                                                                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Persona  | Un usuario humano, cuyo email está en `users`. Entrar con Google solo prueba quién es: si su email no está en `users`, no puede entrar. Solo la administradora da de alta, desde la terminal del servidor: `bun run user:add "<nombre>" <email>`. |
+| Agente   | Un actor de IA con identidad propia. Todavía no existe: entra en la etapa 4, junto con la aprobación humana.                                                                                                                                      |
+| Acción   | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de otra acción (la boleta sale porque alguien cerró el vivo).                                 |
+| Consulta | Algo que solo lee.                                                                                                                                                                                                                                |
 
 ## Acciones
 

@@ -23,8 +23,8 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 | T3  | S1, S3     | Tabla `users` (emails habilitados, compartida con el login)                                   | worker | 4fa604c |
 | T4  | S8         | Login con Google con Better Auth (decisión a consultar)                                       | —      | —       |
 | T5  | S2, S3, S4 | Descartada (L27): sin puerta única ni registro                                                | —      | —       |
-| T6  | S2, S3, S4 | Acción real: dar de alta a una persona en la empresa                                          | —      | —       |
-| T7  | S2         | Pantalla mínima para esa acción (decisión a consultar)                                        | —      | —       |
+| T6  | S2, S3, S4 | Descartada (L28): las altas son por terminal                                                  | —      | —       |
+| T7  | S2         | Descartada (L28): no hace falta pantalla                                                      | —      | —       |
 
 ## Log
 
@@ -55,3 +55,4 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 - L25 Login real verificado por la usuaria: con `rubiovalentin01@gmail.com` cargado por `setup`, Google devolvió a `/api/auth/get-session` con sesión válida y `emailVerified: true`, sin crear un usuario nuevo. Antes falló con `redirect_uri_mismatch` hasta que la URI de Google quedó en el puerto 3100. Falta la prueba de rechazo con otra cuenta de Google.
 - L26 Prueba de rechazo real: "lo acabo de probar y dio error como corresponde". `.env.example` solo tiene nombres ("solo los nombres asi q subilo"). Revisión nativa de toda la rama aprobada (lineage `review-0c5680c74470918f`); rama subida a `origin/feat/stage-0-base`. Pendiente: `.env.example` dice puerto 3000 y tiene que decir 3100 (R3-env-example-port-mismatch; lo edita la usuaria).
 - L27 Registro: "es necesario tener logs ahora? prefiero q no, cuando quiera mas adelante podria ser". Advertida de que lo hecho antes no queda anotado, eligió "Sacarlo por ahora". Sin registro ni puerta única: T5 se descarta; cada acción valida con Zod y guarda en una transacción.
+- L28 Altas: "tampoco vamos a implementar eso, por ahora solo desde la terminal en el servidor yo como admin soy quien va a dar de alta a alguien". Decisión: "Sí, user:add". `bun run setup` se reemplaza por `bun run user:add "<name>" <email>`, que se usa todas las veces que haga falta; email repetido: `User already exists: <email>`. T6 y T7 descartadas. La etapa 0 queda completa: login con Google y altas por terminal.
