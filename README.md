@@ -2,7 +2,7 @@
 
 Kation es la plataforma comercial propia de Importadora K y P. Une la operación del negocio con inteligencia artificial que observa lo que pasa, detecta oportunidades, actúa dentro de lo permitido y deriva a una persona lo que requiere criterio humano, de modo que el sistema trabaje para la gente y no al revés.
 
-**Estado:** previo a la implementación. Sin stack elegido y sin código todavía. Este documento fija los principios que toda decisión posterior tiene que respetar.
+**Estado:** previo a la implementación. Sin código todavía. Este documento fija los principios que toda decisión posterior tiene que respetar; [docs/architecture.md](docs/architecture.md) los concreta en stack, estructura y piezas.
 
 ## Quién la usa
 
@@ -55,7 +55,7 @@ Nada de esta tabla se construye hasta que un proceso concreto lo necesite (invar
 | Decisión | Estado |
 |----------|--------|
 | Primer proceso a reemplazar del sistema del proveedor | Sin definir. Requiere relevar cómo usa el equipo el sistema actual. |
-| Stack tecnológico | Postergado hasta conocer el primer proceso. |
+| Stack tecnológico | Decidido: TypeScript con Bun, PostgreSQL, Hono, Drizzle, React, Better Auth. Hosting pendiente. Ver [arquitectura](docs/architecture.md). |
 
 ## Próximo paso
 

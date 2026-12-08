@@ -1,0 +1,131 @@
+# Arquitectura de Kation
+
+Cómo está armado Kation por dentro. Concreta los invariantes del [README](../README.md) en piezas, datos y reglas. Todo lo que no está acá todavía no hace falta.
+
+## Stack
+
+| Pieza | Elección | Por qué |
+|-------|----------|---------|
+| Lenguaje y runtime | TypeScript sobre Bun | Un solo lenguaje para servidor y pantallas. Bun trae ejecutor, gestor de paquetes, workspaces y `bun test` en una sola herramienta. |
+| Base de datos | PostgreSQL | Relacional y con transacciones, así el cambio y su registro se guardan juntos o no se guarda ninguno. Tiene *row-level security* para aislar empresas. |
+| Validación | Zod | El esquema de entrada de cada acción sirve dos veces: valida lo que manda una persona y describe la herramienta que usa un agente. Es el invariante 2 hecho código. |
+| Framework HTTP | Hono | Corre nativo en Bun, es chico y valida con Zod. Su cliente tipado deja que las pantallas llamen a la API sin escribir los tipos dos veces. |
+| Acceso a datos | Drizzle ORM, driver `Bun.SQL` | Se escribe casi como SQL, con tipos. Define las políticas de *row-level security* junto a cada tabla y genera las migraciones (`drizzle-kit`). |
+| Pantallas | React + Vite, TanStack Router y TanStack Query | Pantallas internas detrás de login: no necesitan render en servidor. Rutas tipadas y caché de datos sin armarla a mano. |
+| Login | Better Auth, con email y contraseña | Librería TypeScript que guarda usuarios y sesiones en nuestra propia base, sin servicio externo. Solo resuelve identidad: empresas, membresías y roles son tablas nuestras, porque los roles están atados a las acciones. |
+
+Pendiente: hosting.
+
+### Despliegue
+
+Un solo servicio: el proceso de Bun corre Hono, que atiende la API y sirve las pantallas ya compiladas. Al estar en el mismo dominio, la sesión viaja en una cookie y no hace falta configurar CORS. Un segundo servicio aparece solo con el worker.
+
+## Estructura
+
+```
+kation/
+├── apps/
+│   ├── api/          # entrada HTTP: traduce pedidos en acciones, sin reglas de negocio
+│   └── web/          # pantallas del equipo
+├── modules/
+│   └── <modulo>/     # un tema del negocio; plano al inicio, capas cuando crezca
+├── shared/
+│   ├── actions/      # el camino único: permiso → aprobación → ejecución → registro
+│   ├── auth/         # identidad: quién es el actor y en qué empresa está
+│   └── db/           # conexión, migraciones, aislamiento por empresa
+└── docs/
+```
+
+Reglas:
+
+- `apps/` no tiene reglas de negocio. Solo arma el actor y la empresa, y llama a una acción o una consulta.
+- Un módulo solo se usa a través de lo que exporta. Nadie lee las tablas de otro módulo.
+- Ningún código cambia datos del negocio fuera de `shared/actions`.
+- Todo el código va en inglés: nombres, tablas, columnas, valores, comentarios, tests y commits. La documentación va en castellano, pero sus archivos se nombran en inglés.
+
+## Conceptos
+
+| Concepto | Qué es |
+|----------|--------|
+| Empresa | K y P, y más adelante cada tienda clienta. Todo dato del negocio pertenece a una. |
+| Persona | Un usuario humano. Puede pertenecer a varias empresas. |
+| Agente | Un actor de IA con identidad propia dentro de **una** empresa. No hereda los permisos de nadie. |
+| Rol | Conjunto de acciones permitidas dentro de una empresa. Se asigna a personas y agentes. |
+| Acción | Algo que cambia el sistema: "confirmar pedido", "cargar stock". |
+| Consulta | Algo que solo lee. |
+| Aprobación | Una acción sensible que espera la decisión de una persona. |
+| Registro | La constancia de cada intento de acción y su resultado. |
+
+## El camino único de una acción
+
+Cada módulo declara sus acciones así (ilustrativo):
+
+```ts
+export const confirmOrder = defineAction({
+  name: "orders.confirm",
+  input: z.object({ orderId: z.string() }),
+  requiresApproval: (input, ctx) => false,
+  run: async (input, ctx) => { /* business rule only */ },
+});
+```
+
+`shared/actions` es lo único que las ejecuta:
+
+```
+execute(action, input, actor, company)
+  1. valida input contra el esquema       → inválido: se registra "invalid" y se corta
+  2. ¿el rol del actor permite la acción? → no: se registra "denied" y se corta
+  3. ¿requiresApproval?                   → sí: se guarda "pending" con el input y se corta
+  4. en una transacción: run() + registro "done"
+  5. si run() falla: se deshace y se registra "failed"
+```
+
+Reglas de la aprobación:
+
+- Solo una persona aprueba. Un agente nunca aprueba, ni lo suyo ni lo ajeno.
+- Al aprobar se ejecuta `run()` en ese momento, contra el estado actual, no contra el del momento en que se pidió.
+- El registro guarda quién pidió y quién aprobó.
+
+## Registro
+
+Una tabla, escrita solo por `shared/actions`. Nunca se modifica ni se borra.
+
+| Campo | Contenido |
+|-------|-----------|
+| `company_id` | En qué empresa pasó. |
+| `actor_type`, `actor_id` | Persona (`person`) o agente (`agent`), y cuál. |
+| `action` | Nombre, por ejemplo `orders.confirm`. |
+| `input` | Los datos con que se pidió. |
+| `status` | `invalid`, `denied`, `pending`, `done`, `failed`. |
+| `result` | Resultado o error. |
+| `approved_by` | La persona que aprobó, si hubo aprobación. |
+| `created_at` | Cuándo. |
+
+## Multiempresa
+
+- Toda tabla del negocio tiene `company_id`.
+- PostgreSQL aplica *row-level security* en esas tablas: cada transacción fija la empresa actual y la base solo deja ver y tocar sus filas.
+- La aplicación se conecta con un usuario de base sin permiso para saltear esa regla.
+
+Así, un olvido en una consulta devuelve vacío en vez de datos de otra empresa.
+
+## Agentes
+
+- Un agente es un actor más: tiene rol, empresa y registro propio.
+- Sus herramientas son las acciones y consultas que su rol permite, generadas a partir de los mismos esquemas.
+- No tiene atajos: si una acción requiere aprobación para una persona, también la requiere para el agente.
+
+## Consultas
+
+Las consultas también chequean permiso y quedan aisladas por empresa, pero no se registran. Si una consulta resulta sensible, se registra cuando aparezca esa necesidad.
+
+## Lo que todavía no existe
+
+Cada pieza entra cuando aparece la necesidad que dice la columna de la derecha.
+
+| Pieza | Entra cuando |
+|-------|--------------|
+| Worker y cola de tareas | Un proceso tiene que correr en segundo plano o en un horario. |
+| Eventos entre módulos (outbox) | Un módulo tiene que reaccionar a lo que pasa en otro sin llamarlo directamente. |
+| Capas dentro de un módulo | El módulo crece y mezclar reglas con acceso a datos empieza a molestar. |
+| Módulos opcionales por empresa | Una empresa necesita algo que otra no. |
