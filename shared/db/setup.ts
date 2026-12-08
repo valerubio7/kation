@@ -11,15 +11,15 @@ if (!email) {
 
 const sql = postgres(url);
 const created = await sql.begin(async (tx) => {
-	const [{ count }] = await tx`select count(*)::int as count from members`;
+	const [{ count }] = await tx`select count(*)::int as count from users`;
 	if (count > 0) return false;
-	await tx`insert into members (email) values (${email})`;
+	await tx`insert into users (email) values (${email})`;
 	return true;
 });
 await sql.end();
 
 if (!created) {
-	console.error("Already set up: a member exists.");
+	console.error("Already set up: a user exists.");
 	process.exit(1);
 }
-console.log(`Created member ${email}.`);
+console.log(`Created user ${email}.`);

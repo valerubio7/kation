@@ -20,7 +20,7 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 | --- | ---------- | --------------------------------------------------------------------------------------------- | ------ | ------- |
 | T1  | S5, S6, S8 | Proyecto: `package.json`, Biome, `.gitignore`, `compose.yaml` con PostgreSQL 18               | worker | 399f960 |
 | T2  | S1, S8     | Conexión a la base con Drizzle; se arma junto con T3 porque sin tablas no hay nada que probar | —      | —       |
-| T3  | S1, S3     | Tabla `members` (emails habilitados)                                                          | worker | 4fa604c |
+| T3  | S1, S3     | Tabla `users` (emails habilitados, compartida con el login)                                   | worker | 4fa604c |
 | T4  | S8         | Login con Google con Better Auth (decisión a consultar)                                       | —      | —       |
 | T5  | S2, S3, S4 | `shared/actions` y tabla de registro (decisión a consultar)                                   | —      | —       |
 | T6  | S2, S3, S4 | Acción real: dar de alta a una persona en la empresa                                          | —      | —       |
@@ -45,3 +45,4 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 - L15 Corte de revisión: T1-T3 suman ~1.280 líneas en 7 commits (la mayoría documentación). Si se publica, conviene separar los commits de documentación de los de código.
 - L16 Cambio de arquitectura: "podemos disenar el sistema individualmente, siento q hacelro multitenant ahora no es conveniente, cuando tengas el sistema hecho ahi podemos tomar la desicion". Decisión: "Sí, sacalo". Kation es para una sola empresa: se borran `companies`, las reglas de separación, `withCompany` y el usuario `kation_app`; queda `members` (emails habilitados) y un solo `DATABASE_URL`. Cómo se ofrece a las tiendas (una instalación por tienda o base compartida) queda como decisión abierta.
 - L17 T3b hecho: tabla `members`, un solo `DATABASE_URL` (usuario `kation`), sin `init.sql` ni reglas de separación. Volumen de desarrollo recreado. `bun run check` pasa; `bun test` 5 pass. Falta que la usuaria actualice `.env` y `.env.example`.
+- L18 "mebers no, poner users o no?". Decisión: "Sí, una sola tabla users": `members` pasa a `users`, la misma tabla que va a usar el login. En T4 se confirma que Better Auth use usuarios cargados de antemano y no cree usuarios nuevos; si no se puede, se vuelve a consultar.

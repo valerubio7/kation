@@ -21,7 +21,7 @@ Son la referencia de partida: guían el diseño y se revisan si la operación mu
 | --- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Una sola empresa                     | Kation está hecho para una empresa, K y P. Cómo se ofrece a las tiendas clientas (una instalación por tienda o una base compartida) se decide cuando el sistema exista. Ver [decisiones abiertas](#decisiones-abiertas). |
 | 2   | Un solo camino para toda acción      | Una persona y un agente de IA hacen la misma acción (por ejemplo, "confirmar pedido") por el mismo punto de entrada, con la misma validación. No existe una "API aparte para la IA".                                     |
-| 3   | Lo sensible lleva aprobación humana  | Por ahora no hay roles ni acciones sensibles: quien es miembro puede hacer todo. La aprobación humana entra cuando un agente empiece a actuar o aparezca una acción que no deba pasar sin que otra persona la vea.       |
+| 3   | Lo sensible lleva aprobación humana  | Por ahora no hay roles ni acciones sensibles: cualquier usuario puede hacer todo. La aprobación humana entra cuando un agente empiece a actuar o aparezca una acción que no deba pasar sin que otra persona la vea.      |
 | 4   | Registro de quién hizo qué           | Toda acción deja registro: actor (persona o agente), acción, datos de entrada, resultado y, si lo hay, quién aprobó. Sale del camino único del invariante 2, no de código agregado en cada función.                      |
 | 5   | Construir solo lo que hoy hace falta | Los procesos del negocio van a cambiar. Ningún módulo, opción o abstracción existe hasta que una necesidad real lo pida.                                                                                                 |
 
@@ -30,7 +30,7 @@ Son la referencia de partida: guían el diseño y se revisan si la operación mu
 ```
 actor (persona | agente)
   → pide una acción
-  → ¿es miembro?    → no: se registra y se corta
+  → ¿es usuario?    → no: se registra y se corta
   → se ejecuta
   → se registra el resultado
 ```
@@ -63,7 +63,7 @@ Los procesos 1 a 5 de [docs/kyp-process.md](docs/kyp-process.md) forman un solo 
 
 | Etapa | Qué                                                               | Procesos   |
 | ----- | ----------------------------------------------------------------- | ---------- |
-| 0     | Base: login, miembros, camino único de acciones, registro         | —          |
+| 0     | Base: login, usuarios, camino único de acciones, registro         | —          |
 | 1     | Stock: artículos, variantes, carga al abrir un bulto, ubicaciones | 6          |
 | 2     | Circuito de venta: clientas, vivo, pedido, cuenta, cambios        | 1, 2, 3, 4 |
 | 3     | Despacho y retiro                                                 | 5          |

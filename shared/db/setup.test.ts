@@ -8,7 +8,7 @@ const sql = postgres(url);
 // setup needs an empty database: this test file must not run alongside
 // other writers (bun test runs files serially by default).
 async function clean() {
-	await sql`delete from members`;
+	await sql`delete from users`;
 }
 
 async function run(...args: string[]) {
@@ -35,25 +35,25 @@ test.each([[[]], [["   "]]])("missing or blank email %p", async (args) => {
 		stdout: "",
 		stderr: "Usage: bun run setup <email>\n",
 	});
-	expect((await sql`select 1 from members`).length).toBe(0);
+	expect((await sql`select 1 from users`).length).toBe(0);
 });
 
-test("setup creates a lowercased member, then refuses a second run", async () => {
+test("setup creates a lowercased user, then refuses a second run", async () => {
 	expect(await run("  Ada@Example.COM ")).toEqual({
 		code: 0,
-		stdout: "Created member ada@example.com.\n",
+		stdout: "Created user ada@example.com.\n",
 		stderr: "",
 	});
-	expect((await sql`select email from members`).map((r) => r.email)).toEqual([
+	expect((await sql`select email from users`).map((r) => r.email)).toEqual([
 		"ada@example.com",
 	]);
 
 	expect(await run("x@example.com")).toEqual({
 		code: 1,
 		stdout: "",
-		stderr: "Already set up: a member exists.\n",
+		stderr: "Already set up: a user exists.\n",
 	});
-	expect((await sql`select email from members`).map((r) => r.email)).toEqual([
+	expect((await sql`select email from users`).map((r) => r.email)).toEqual([
 		"ada@example.com",
 	]);
 });

@@ -12,7 +12,7 @@ Cómo está armado Kation por dentro. Concreta los invariantes del [README](../R
 | Framework HTTP        | Hono                                           | Corre nativo en Bun, es chico y valida con Zod. Su cliente tipado deja que las pantallas llamen a la API sin escribir los tipos dos veces.                                                                                                                                                                                                                                                                                                                                                                                               |
 | Acceso a datos        | Drizzle ORM, conector `postgres`               | Se escribe casi como SQL, con tipos. El conector propio de Bun no sirve: la herramienta de Drizzle que aplica los cambios no lo soporta, así que se usa un solo conector, el más probado. Genera las migraciones (`drizzle-kit`). Mientras se desarrolla no hay archivos de migración: `bun run db:reset` borra la estructura de la base local y la recrea entera con lo que genera `drizzle-kit export`. Antes de salir a producción se genera una sola migración inicial, y desde ahí cada cambio es un archivo de migración revisado. |
 | Pantallas             | React + Vite, TanStack Router y TanStack Query | Pantallas internas detrás de login: no necesitan render en servidor. Rutas tipadas y caché de datos sin armarla a mano.                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Login                 | Better Auth, con "Entrar con Google"           | Librería TypeScript que guarda usuarios y sesiones en nuestra propia base, sin servicio externo. El equipo ya usa cuentas de Google: nadie maneja contraseñas y no hace falta mandar emails. Solo resuelve identidad: `members` (los emails habilitados) es tabla nuestra.                                                                                                                                                                                                                                                               |
+| Login                 | Better Auth, con "Entrar con Google"           | Librería TypeScript que guarda usuarios y sesiones en nuestra propia base, sin servicio externo. El equipo ya usa cuentas de Google: nadie maneja contraseñas y no hace falta mandar emails. Usa nuestra tabla `users`: solo pueden entrar los emails cargados ahí. Que Better Auth lo permita se confirma al construir el login.                                                                                                                                                                                                        |
 | Formato y linter      | Biome                                          | Una sola herramienta para las dos cosas, casi sin configuración. Los tipos los sigue chequeando TypeScript.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Base para desarrollar | PostgreSQL 18 con Docker Compose               | Todos levantan la misma versión con un comando, y borrarla para empezar de cero es otro.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -51,7 +51,7 @@ Reglas:
 
 | Concepto | Qué es                                                                                                                                                                                                                         |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Persona  | Un usuario humano, cuyo email está en `members`. Entrar con Google solo prueba quién es: si su email no está en `members`, no ve ni hace nada.                                                                                 |
+| Persona  | Un usuario humano, cuyo email está en `users`. Entrar con Google solo prueba quién es: si su email no está en `users`, no puede entrar.                                                                                        |
 | Agente   | Un actor de IA con identidad propia. Todavía no existe: entra en la etapa 4, junto con la aprobación humana.                                                                                                                   |
 | Acción   | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de una acción ya registrada (la boleta sale porque alguien cerró el vivo). |
 | Consulta | Algo que solo lee.                                                                                                                                                                                                             |
@@ -76,12 +76,12 @@ export const confirmOrder = defineAction({
 ```
 execute(action, input, actor)
   1. valida input contra el esquema       → inválido: se registra "invalid" y se corta
-  2. ¿el actor es miembro?               → no: se registra "denied" y se corta
+  2. ¿el actor está en `users`?          → no: se registra "denied" y se corta
   3. en una transacción: run() + registro "done"
   4. si run() falla: se deshace y se registra "failed"
 ```
 
-No hay roles ni acciones sensibles: cualquier miembro puede hacer cualquier acción. Casi todas las personas del equipo hacen de todo, y un sistema de roles sería burocracia.
+No hay roles ni acciones sensibles: cualquier usuario puede hacer cualquier acción. Casi todas las personas del equipo hacen de todo, y un sistema de roles sería burocracia.
 
 ## Registro
 
@@ -110,7 +110,7 @@ Entran en la etapa 4.
 
 ## Consultas
 
-Las consultas también exigen ser miembro, pero no se registran. Si una consulta resulta sensible, se registra cuando aparezca esa necesidad.
+Las consultas también exigen ser usuario, pero no se registran. Si una consulta resulta sensible, se registra cuando aparezca esa necesidad.
 
 ## Lo que todavía no existe
 
