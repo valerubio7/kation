@@ -2,7 +2,7 @@
 
 Kation es la plataforma comercial propia de Importadora K y P. Une la operación del negocio con inteligencia artificial que observa lo que pasa, detecta oportunidades, actúa dentro de lo permitido y deriva a una persona lo que requiere criterio humano, de modo que el sistema trabaje para la gente y no al revés.
 
-**Estado:** previo a la implementación. Sin código todavía. Este documento fija los principios que toda decisión posterior tiene que respetar; [docs/architecture.md](docs/architecture.md) los concreta en stack, estructura y piezas.
+**Estado:** previo a la implementación. Sin código todavía. Este documento describe los principios de partida; [docs/architecture.md](docs/architecture.md) los concreta en stack, estructura y piezas.
 
 ## Quién la usa
 
@@ -15,7 +15,7 @@ Por la segunda fila, Kation es **multiempresa desde el inicio**.
 
 ## Invariantes
 
-Se mantienen sin importar cómo evolucionen los módulos. Un diseño que rompe alguno está mal, aunque funcione.
+Son la referencia de partida: guían el diseño y se revisan si la operación muestra que alguno no sirve.
 
 | # | Invariante | Qué significa en la práctica |
 |---|------------|------------------------------|
@@ -54,9 +54,26 @@ Nada de esta tabla se construye hasta que un proceso concreto lo necesite (invar
 
 | Decisión | Estado |
 |----------|--------|
-| Primer proceso a reemplazar del sistema del proveedor | Sin definir. Requiere relevar cómo usa el equipo el sistema actual. |
+| Primer proceso a reemplazar del sistema del proveedor | Decidido: corte único, ver [Plan](#plan). Procesos relevados en [docs/kyp-process.md](docs/kyp-process.md): es referencia; cada proceso se valida con quien lo hace antes de construirlo. |
 | Stack tecnológico | Decidido: TypeScript con Bun, PostgreSQL, Hono, Drizzle, React, Better Auth. Hosting pendiente. Ver [arquitectura](docs/architecture.md). |
 
-## Próximo paso
+## Plan
 
-Relevar con el equipo de K y P el sistema actual del proveedor: qué procesos usan a diario, cuáles duelen más y qué datos hay que migrar. Ese resultado define el primer corte, que se construye sobre el camino único de acciones descrito arriba.
+Los procesos 1 a 5 de [docs/kyp-process.md](docs/kyp-process.md) forman un solo circuito (clienta → pedido → pago → despacho). Reemplazar una parte sola obligaría a cargar todo dos veces, así que PampaServers se deja **de una vez**, cuando las etapas 0 a 3 estén listas.
+
+| Etapa | Qué | Procesos |
+|-------|-----|----------|
+| 0 | Base: login, empresas, perfiles, camino único de acciones, registro | — |
+| 1 | Stock: artículos, variantes, carga al abrir un bulto, ubicaciones | 6 |
+| 2 | Circuito de venta: clientas, vivo, pedido, cuenta, cambios | 1, 2, 3, 4 |
+| 3 | Despacho y retiro | 5 |
+| — | **Corte: se deja PampaServers** | |
+| 4 | Atención por WhatsApp con agente, y reclamos | 7, 8 |
+
+Decisiones pendientes que frenan una etapa:
+
+| Decisión | Frena |
+|----------|-------|
+| Lista de colores y convención de códigos de artículo | Etapa 1 |
+| Qué trae la boleta | Etapa 2 |
+| Tope para que atención resuelva reclamos sola | Etapa 4 |

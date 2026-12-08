@@ -51,7 +51,7 @@ Reglas:
 | Persona | Un usuario humano. Puede pertenecer a varias empresas. Entrar con Google solo prueba quién es: sin una membresía dada de alta en una empresa, no ve ni hace nada. |
 | Agente | Un actor de IA con identidad propia dentro de **una** empresa. No hereda los permisos de nadie. |
 | Rol | Conjunto de acciones permitidas dentro de una empresa. Se asigna a personas y agentes. |
-| Acción | Algo que cambia el sistema: "confirmar pedido", "cargar stock". |
+| Acción | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de una acción ya registrada (la boleta sale porque alguien cerró el vivo). |
 | Consulta | Algo que solo lee. |
 | Aprobación | Una acción sensible que espera la decisión de una persona. |
 | Registro | La constancia de cada intento de acción y su resultado. |
@@ -109,6 +109,10 @@ Una tabla, escrita solo por `shared/actions`. Nunca se modifica ni se borra.
 
 Así, un olvido en una consulta devuelve vacío en vez de datos de otra empresa.
 
+## Reservas de stock
+
+Sumar una prenda a un pedido la reserva al instante, y en el vivo dos personas pueden cargar la última unidad al mismo tiempo. La reserva se hace en la misma transacción que suma la prenda, con un chequeo en la base que no deja reservar más de lo disponible: de dos cargas simultáneas gana una y la otra ve la prenda agotada. Nunca se chequea primero y se reserva después.
+
 ## Agentes
 
 - Un agente es un actor más: tiene rol, empresa y registro propio.
@@ -125,7 +129,7 @@ Cada pieza entra cuando aparece la necesidad que dice la columna de la derecha.
 
 | Pieza | Entra cuando |
 |-------|--------------|
-| Worker y cola de tareas | Un proceso tiene que correr en segundo plano o en un horario. |
+| Worker y cola de tareas | Se construyen las boletas programadas y el recordatorio del lunes (etapa 2). |
 | Eventos entre módulos (outbox) | Un módulo tiene que reaccionar a lo que pasa en otro sin llamarlo directamente. |
 | Capas dentro de un módulo | El módulo crece y mezclar reglas con acceso a datos empieza a molestar. |
 | Módulos opcionales por empresa | Una empresa necesita algo que otra no. |
