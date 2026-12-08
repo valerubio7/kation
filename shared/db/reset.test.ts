@@ -8,7 +8,7 @@ test.each([
 	],
 ])("reset refuses a non-local database %s", async (url, host) => {
 	const p = Bun.spawn(["bun", "shared/db/reset.ts"], {
-		env: { ...process.env, DATABASE_ADMIN_URL: url },
+		env: { ...process.env, DATABASE_URL: url },
 		stdout: "pipe",
 		stderr: "pipe",
 	});
