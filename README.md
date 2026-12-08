@@ -17,26 +17,25 @@ Por la segunda fila, Kation es **multiempresa desde el inicio**.
 
 Son la referencia de partida: guían el diseño y se revisan si la operación muestra que alguno no sirve.
 
-| #   | Invariante                                    | Qué significa en la práctica                                                                                                                                                                                 |
-| --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Multiempresa                                  | Todo dato del negocio pertenece a exactamente una empresa. El aislamiento vive en el modelo de datos, no en filtros que alguien se puede olvidar.                                                            |
-| 2   | Un solo camino para toda acción               | Una persona y un agente de IA hacen la misma acción (por ejemplo, "confirmar pedido") por el mismo punto de entrada, con la misma validación. No existe una "API aparte para la IA".                         |
-| 3   | Lo sensible lleva permiso y aprobación humana | Cada acción declara quién puede ejecutarla. Las acciones sensibles pueden quedar _pendientes de aprobación_ hasta que una persona decida.                                                                    |
-| 4   | Registro de quién hizo qué                    | Toda acción deja registro: empresa, actor (persona o agente), acción, datos de entrada, resultado y, si lo hay, quién aprobó. Sale del camino único del invariante 2, no de código agregado en cada función. |
-| 5   | Construir solo lo que hoy hace falta          | Los procesos del negocio van a cambiar. Ningún módulo, opción o abstracción existe hasta que una necesidad real lo pida.                                                                                     |
+| #   | Invariante                           | Qué significa en la práctica                                                                                                                                                                                                   |
+| --- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Multiempresa                         | Todo dato del negocio pertenece a exactamente una empresa. El aislamiento vive en el modelo de datos, no en filtros que alguien se puede olvidar.                                                                              |
+| 2   | Un solo camino para toda acción      | Una persona y un agente de IA hacen la misma acción (por ejemplo, "confirmar pedido") por el mismo punto de entrada, con la misma validación. No existe una "API aparte para la IA".                                           |
+| 3   | Lo sensible lleva aprobación humana  | Por ahora no hay roles ni acciones sensibles: quien pertenece a la empresa puede hacer todo. La aprobación humana entra cuando un agente empiece a actuar o aparezca una acción que no deba pasar sin que otra persona la vea. |
+| 4   | Registro de quién hizo qué           | Toda acción deja registro: empresa, actor (persona o agente), acción, datos de entrada, resultado y, si lo hay, quién aprobó. Sale del camino único del invariante 2, no de código agregado en cada función.                   |
+| 5   | Construir solo lo que hoy hace falta | Los procesos del negocio van a cambiar. Ningún módulo, opción o abstracción existe hasta que una necesidad real lo pida.                                                                                                       |
 
 ### El camino único de una acción
 
 ```
 actor (persona | agente)
   → pide una acción, dentro de una empresa
-  → chequeo de permiso          → denegado: se registra y se corta
-  → ¿requiere aprobación?       → sí: queda pendiente, decide una persona
+  → ¿pertenece a la empresa?    → no: se registra y se corta
   → se ejecuta
   → se registra el resultado
 ```
 
-Los invariantes 2, 3 y 4 son tres vistas de este mismo camino.
+Los invariantes 2 y 4 son dos vistas de este mismo camino; la aprobación del invariante 3 se suma a él cuando haga falta.
 
 ## Forma posible (hipótesis, no compromisos)
 
