@@ -20,7 +20,7 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 | --- | ---------- | --------------------------------------------------------------------------------------------- | ------ | ------- |
 | T1  | S5, S6, S8 | Proyecto: `package.json`, Biome, `.gitignore`, `compose.yaml` con PostgreSQL 18               | worker | 399f960 |
 | T2  | S1, S8     | Conexión a la base con Drizzle; se arma junto con T3 porque sin tablas no hay nada que probar | —      | —       |
-| T3  | S1, S3     | Empresas, personas, membresías y aislamiento por empresa (decisión a consultar)               | —      | —       |
+| T3  | S1, S3     | Empresas, personas, membresías y aislamiento por empresa (decisión a consultar)               | worker | 4fa604c |
 | T4  | S8         | Login con Google con Better Auth (decisión a consultar)                                       | —      | —       |
 | T5  | S2, S3, S4 | `shared/actions` y tabla de registro (decisión a consultar)                                   | —      | —       |
 | T6  | S2, S3, S4 | Acción real: dar de alta a una persona en la empresa                                          | —      | —       |
@@ -41,3 +41,5 @@ Cada decisión técnica se consulta o se explica a la usuaria antes de implement
 - L11 `drizzle-kit push` 0.31.11 crea las políticas sin `USING` ni `WITH CHECK` (verificado con `pg_get_expr`); `drizzle-kit export` las genera bien. Decisión: "A. Reconstruir la base de desarrollo" con `bun run db:reset`. `.env` y `.env.example` creados por la usuaria.
 - L12 T2/T3 implementados: `bun run check` pasa; `bun test` 6 pass. `reset.ts` rechaza bases que no sean locales (prueba agregada después del código, sin RED observado). Las pruebas vacían las tablas de la base local; decisión: "B. Dejarlo así" (después de las pruebas se vuelve a correr `bun run setup`).
 - L13 Verificación independiente (Risk: item 2): S1, S5, S6, S8 cumplidos; aislamiento probado con SELECT, INSERT, UPDATE, DELETE, mover filas, pool y concurrencia. Corregido: `reset.ts` ignoraba `?host=` en la URL; `setup.ts` aceptaba nombre o email en blanco. Agregadas sus pruebas y las de UPDATE/DELETE/mover/transacción/rol. `bun test`: 13 pass.
+- L14 Revisión nativa (lentes risk y reliability) aprobada sobre 4fa604c, lineage `review-f65a22124dbad685`. Hallazgos no bloqueantes para trabajo posterior: R1-001 el email de la membresía no se normaliza en la base (relevante para T4); R3-init-sql-existing-volume el rol `kation_app` solo se crea con un volumen nuevo; R3-setup-race dos `setup` simultáneos podrían crear dos empresas; R3-setup-test-destructive-unguarded la prueba de setup vacía la base que indique `DATABASE_ADMIN_URL` sin chequear que sea local.
+- L15 Corte de revisión: T1-T3 suman ~1.280 líneas en 7 commits (la mayoría documentación). Si se publica, conviene separar los commits de documentación de los de código.
