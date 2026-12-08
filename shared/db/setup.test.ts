@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import postgres from "postgres";
+import { nonLocalHost } from "./local";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
+// These tests empty the users table.
+if (nonLocalHost(url)) throw new Error("Tests only run on a local database.");
 const sql = postgres(url);
 
 // setup needs an empty database: this test file must not run alongside

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import postgres from "postgres";
+import { nonLocalHost } from "../../shared/db/local";
 
 // Fake values: set before the app (and so auth) is imported.
 process.env.BETTER_AUTH_SECRET = "test-secret-for-kation-0123456789abcdef";
@@ -33,7 +34,11 @@ test("Google sign-in returns an authorization URL for our callback", async () =>
 });
 
 // Real Better Auth flow; only Google's token endpoint is stubbed.
-const sql = postgres(process.env.DATABASE_URL as string);
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL is not set");
+// These tests empty the users table.
+if (nonLocalHost(url)) throw new Error("Tests only run on a local database.");
+const sql = postgres(url);
 const b64 = (o: unknown) =>
 	Buffer.from(JSON.stringify(o)).toString("base64url");
 let claims: Record<string, unknown> = {};
@@ -131,6 +136,7 @@ test("a pre-loaded user without a verified email does not link", async () => {
 });
 
 test("email and password sign-up is disabled", async () => {
+	const before = await counts();
 	const res = await app.request("/api/auth/sign-up/email", {
 		method: "POST",
 		headers: {
@@ -144,5 +150,5 @@ test("email and password sign-up is disabled", async () => {
 		}),
 	});
 	expect(res.status).toBe(400);
-	expect((await counts()).users).toBe(1);
+	expect({ ...(await counts()) }).toEqual({ ...before });
 });

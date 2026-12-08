@@ -1,15 +1,11 @@
 import postgres from "postgres";
+import { nonLocalHost } from "./local";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
 // Drops every table: only ever against a database on this machine.
-const parsed = new URL(url);
-// postgres.js lets ?host= override the hostname.
-const host =
-	parsed.searchParams.get("host") ??
-	parsed.searchParams.get("hostaddr") ??
-	parsed.hostname;
-if (host !== "127.0.0.1" && host !== "localhost") {
+const host = nonLocalHost(url);
+if (host) {
 	console.error(`Refusing to reset a non-local database (${host}).`);
 	process.exit(1);
 }
