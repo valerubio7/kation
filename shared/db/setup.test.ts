@@ -29,26 +29,30 @@ afterAll(async () => {
 	await sql.end();
 });
 
-test.each([[[]], [["   "]]])("missing or blank email %p", async (args) => {
-	expect(await run(...args)).toEqual({
-		code: 1,
-		stdout: "",
-		stderr: "Usage: bun run setup <email>\n",
-	});
-	expect((await sql`select 1 from users`).length).toBe(0);
-});
+test.each([[[]], [["Ada"]], [["   ", "ada@example.com"]], [["Ada", "   "]]])(
+	"missing or blank name or email %p",
+	async (args) => {
+		expect(await run(...args)).toEqual({
+			code: 1,
+			stdout: "",
+			stderr: 'Usage: bun run setup "<name>" <email>\n',
+		});
+		expect((await sql`select 1 from users`).length).toBe(0);
+	},
+);
 
-test("setup creates a lowercased user, then refuses a second run", async () => {
-	expect(await run("  Ada@Example.COM ")).toEqual({
+test("setup creates a verified, lowercased user, then refuses a second run", async () => {
+	expect(await run("  Ada ", "  Ada@Example.COM ")).toEqual({
 		code: 0,
-		stdout: "Created user ada@example.com.\n",
+		stdout: "Created user Ada ada@example.com.\n",
 		stderr: "",
 	});
-	expect((await sql`select email from users`).map((r) => r.email)).toEqual([
-		"ada@example.com",
+	const rows = await sql`select name, email, email_verified from users`;
+	expect(rows.map((r) => ({ ...r }))).toEqual([
+		{ name: "Ada", email: "ada@example.com", email_verified: true },
 	]);
 
-	expect(await run("x@example.com")).toEqual({
+	expect(await run("Bob", "x@example.com")).toEqual({
 		code: 1,
 		stdout: "",
 		stderr: "Already set up: a user exists.\n",
@@ -56,4 +60,12 @@ test("setup creates a lowercased user, then refuses a second run", async () => {
 	expect((await sql`select email from users`).map((r) => r.email)).toEqual([
 		"ada@example.com",
 	]);
+});
+
+test("users.email must be lowercase", async () => {
+	// postgres.js queries only run when awaited, so wrap the insert.
+	const insert = async () => {
+		await sql`insert into users (name, email) values ('A', 'Upper@Example.com')`;
+	};
+	await expect(insert()).rejects.toThrow(/users_email_lowercase/);
 });

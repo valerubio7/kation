@@ -4,6 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"check": "biome check . && tsc --noEmit",
+		"dev": "bun --hot apps/api/server.ts",
 		"db:reset": "bun shared/db/reset.ts",
 		"setup": "bun shared/db/setup.ts",
 		"format": "biome check --write ."
@@ -15,7 +16,9 @@
 		"typescript": "7.0.2"
 	},
 	"dependencies": {
+		"better-auth": "1.7.30",
 		"drizzle-orm": "0.45.4",
+		"hono": "5.0.0",
 		"postgres": "4.2.0"
 	}
 }
