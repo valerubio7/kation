@@ -32,7 +32,7 @@ Fuera de esta etapa: fotos (dependen del hosting), reservas (etapa 2), etiquetas
 | ID  | Specs           | Qué                                                                                                                          | Ruta   | Commit           |
 | --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- |
 | T1  | S1, S3-S8, S10  | Tablas: catálogos de talles, colores y ubicaciones; artículos; stock; con sus reglas en la base                              | worker | 44157c9, c8d474b |
-| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas | —      | —                |
+| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas | worker | ab4da8a          |
 | T3  | S17             | Base de las pantallas: app web, login con Google, navegación (decisiones a consultar)                                        | —      | —                |
 | T4  | S2, S9-S15, S17 | Pantallas de stock: catálogos, artículos, ingreso, clasificar, corregir y mover                                              | —      | —                |
 
