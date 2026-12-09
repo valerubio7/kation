@@ -1,0 +1,54 @@
+/* Calm centered single-purpose screen (login, temporary home). */
+.k-screen {
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	gap: var(--space-5);
+	padding: var(--space-5);
+}
+.k-screen .k-alert {
+	text-align: left;
+}
+.k-screen__logo {
+	display: block;
+	width: min(332px, 100%);
+	height: auto;
+}
+.k-screen__logo--night,
+[data-theme="dark"] .k-screen__logo--day {
+	display: none;
+}
+[data-theme="dark"] .k-screen__logo--night {
+	display: block;
+}
+.k-screen__line {
+	margin: 0;
+	font-size: 18px;
+	line-height: 27px;
+	color: var(--ink-muted);
+}
+.k-btn__mark {
+	width: 24px;
+	height: 24px;
+	flex: none;
+}
+@media (max-width: 599px) {
+	.k-screen {
+		gap: var(--space-4);
+	}
+	.k-screen__logo {
+		width: 240px;
+	}
+	.k-screen .k-btn {
+		width: 100%;
+		min-height: var(--control-lg);
+	}
+}
+@media (min-width: 600px) {
+	.k-screen .k-btn--primary {
+		min-width: 300px;
+	}
+}

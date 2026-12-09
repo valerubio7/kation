@@ -1,0 +1,20 @@
+:root {
+	color-scheme: light;
+}
+[data-theme="dark"] {
+	color-scheme: dark;
+}
+/* Browsers paint controls in their own color; follow the theme instead. */
+button,
+input,
+select,
+textarea {
+	color: inherit;
+}
+/* Approved login design: a disabled button reads as waiting, not faded. */
+.k-btn[disabled] {
+	opacity: 1;
+	background: var(--surface-sunken);
+	color: var(--ink-muted);
+	border-color: var(--line-strong);
+}

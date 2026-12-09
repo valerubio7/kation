@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import postgres from "postgres";
 import { nonLocalHost } from "../../shared/db/local";
 import {
@@ -6,6 +9,12 @@ import {
 	signInWithGoogle as signIn,
 	stubGoogleToken,
 } from "./test-auth";
+
+const web = mkdtempSync(join(tmpdir(), "kation-web-"));
+mkdirSync(join(web, "assets"));
+writeFileSync(join(web, "index.html"), "<!doctype html><title>spa</title>");
+writeFileSync(join(web, "assets/a.js"), "console.log(1)");
+process.env.WEB_DIST = web;
 
 // Fake values: set before the app (and so auth) is imported.
 process.env.BETTER_AUTH_SECRET = "test-secret-for-kation-0123456789abcdef";
@@ -42,6 +51,24 @@ test("Google sign-in returns an authorization URL for our callback", async () =>
 	);
 });
 
+test("a non-/api path serves the SPA index.html, assets are served as files", async () => {
+	for (const path of ["/", "/articulos?q=1", "/sign-in"]) {
+		const res = await app.request(path);
+		expect(res.status).toBe(200);
+		expect(await res.text()).toContain("<title>spa</title>");
+	}
+	expect(await (await app.request("/assets/a.js")).text()).toBe(
+		"console.log(1)",
+	);
+	expect((await app.request("/assets/missing.js")).status).toBe(404);
+});
+
+test("an unknown /api path stays a JSON 404", async () => {
+	const res = await app.request("/api/nope");
+	expect(res.status).toBe(404);
+	expect(await res.json()).toEqual({ error: "Not found" });
+});
+
 // Real Better Auth flow; only Google's token endpoint is stubbed.
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
@@ -54,6 +81,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+	rmSync(web, { recursive: true });
 	restoreFetch();
 	await sql`delete from users`;
 	await sql.end();

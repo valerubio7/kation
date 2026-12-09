@@ -1,0 +1,183 @@
+/* Kation · Sistema visual — generated from tokens.json */
+:root,
+[data-theme="light"] {
+	--surface: #fff1d6; /* Fondo de toda pantalla (crema en claro, azul noche en oscuro). Texto ink, ink-muted y brand-ink legible encima. */
+	--surface-raised: #ffffff; /* Tarjetas, campos y paneles apoyados sobre surface. Mismo texto que sobre surface. */
+	--surface-sunken: #fbe3b5; /* Zonas hundidas: filas alternas, fondo de listas y barras laterales. ink e ink-muted legibles. */
+	--ink: #14213d; /* Texto principal, títulos, bordes fuertes y el anillo de foco. Sobre surface, surface-raised, surface-sunken, maiz y rosa (14:1 o más sobre surface). */
+	--ink-muted: #4a5575; /* Texto secundario y ayudas sobre surface, surface-raised y surface-sunken (5.8:1 o más). Nunca sobre brand ni sobre verde. */
+	--line: #ebd6a8; /* Divisores y bordes de tarjetas. Decorativo: el borde de un control usa line-strong. */
+	--line-strong: #7c8196; /* Borde de campos y botones de contorno (3:1 o más sobre surface y surface-raised). */
+	--brand: #ff5a1f; /* Naranja: relleno de la acción principal y de la etiqueta En vivo. Texto on-brand encima (5:1 o más). No usar como color de texto: para eso brand-ink. */
+	--brand-hover: #ff7a45; /* Hover y presionado del relleno brand. */
+	--on-brand: #14213d; /* Texto e íconos sobre un relleno brand o brand-hover. */
+	--brand-ink: #b83a0a; /* Naranja usado como texto o enlace sobre surface, surface-raised y brand-tint (4.6:1 o más). */
+	--brand-tint: #ffe1d4; /* Fondo suave para resaltar con naranja: fila seleccionada, aviso amable. Texto ink o brand-ink encima. */
+	--verde: #0b5d5b; /* Verde botella: color del nombre Kation, de la acción secundaria y de los bloques de marca. Texto verde sobre surface y surface-raised (6.9:1 o más). */
+	--on-verde: #ffffff; /* Texto e íconos sobre un relleno verde (7.7:1 o más). */
+	--verde-tint: #d5ece6; /* Fondo suave verde: etiquetas y avisos de éxito. Texto success encima. */
+	--maiz: #ffc93c; /* Maíz: color de energía para etiquetas Pendiente, destacados y bloques. Siempre con texto ink encima; no usar como texto. */
+	--maiz-tint: #ffe6a3; /* Fondo suave maíz: avisos de atención. Texto warning encima. */
+	--rosa: #ff9ec4; /* Rosa: etiqueta Despachado y acentos decorativos. Texto ink encima; no usar como texto. */
+	--rosa-tint: #ffd9e8; /* Fondo suave rosa para ilustraciones y estados vacíos. Texto ink encima. */
+	--noche: #14213d; /* Azul noche fijo para bloques de marca y portadas. Decorativo; para texto usar ink. */
+	--success: #0b5d5b; /* Texto e ícono de éxito (pagado, listo) sobre verde-tint y surface-raised. Siempre con palabra. */
+	--success-tint: #d5ece6; /* Fondo de alertas de éxito. */
+	--warning: #6e4300; /* Texto e ícono de atención (pendiente de pago, falta stock) sobre maiz-tint y surface-raised. Siempre con palabra. */
+	--warning-tint: #ffe6a3; /* Fondo de alertas de atención. */
+	--danger: #b3261e; /* Texto e ícono de error y de acciones destructivas sobre danger-tint y surface-raised. Siempre con palabra. */
+	--danger-tint: #fbdad5; /* Fondo de alertas de error. */
+	--info: #1f4e9c; /* Texto e ícono de información sobre info-tint y surface-raised. Siempre con palabra. */
+	--info-tint: #dce6f7; /* Fondo de alertas informativas. */
+	--focus: var(
+		--ink
+	); /* Anillo de foco de 3px con 2px de separación sobre cualquier superficie (3:1 o más). */
+	--shadow-sm: 0 4px 0 rgba(20, 33, 61, 0.1); /* Tarjetas en reposo: un apoyo plano, sin difuminar. */
+	--shadow-md: 0 10px 0 rgba(20, 33, 61, 0.14); /* Menús, diálogos y tarjetas levantadas. */
+}
+[data-theme="dark"] {
+	--surface: #101a33;
+	--surface-raised: #1b2a4e;
+	--surface-sunken: #0a1226;
+	--ink: #fff1d6;
+	--ink-muted: #c9ccda;
+	--line: #2d3c66;
+	--line-strong: #7a84a6;
+	--brand: #ff7a45;
+	--brand-hover: #ff9567;
+	--on-brand: #101a33;
+	--brand-ink: #ff8f5e;
+	--brand-tint: #3a2230;
+	--verde: #5fd9c6;
+	--on-verde: #101a33;
+	--verde-tint: #12342f;
+	--maiz: #ffc93c;
+	--maiz-tint: #3a2d0b;
+	--rosa: #ff9ec4;
+	--rosa-tint: #3f2038;
+	--noche: #2a3a6b;
+	--success: #7fe3d1;
+	--success-tint: #12342f;
+	--warning: #ffd36b;
+	--warning-tint: #3a2d0b;
+	--danger: #ff9a90;
+	--danger-tint: #3f1d1e;
+	--info: #9dbdf2;
+	--info-tint: #16284a;
+	--focus: var(--ink);
+}
+:root {
+	--space-1: 4px; /* Separación mínima entre ícono y texto. */
+	--space-2: 8px; /* Separación dentro de un control y entre etiquetas. */
+	--space-3: 12px; /* Relleno interno de campos y filas compactas. */
+	--space-4: 16px; /* Separación entre campos y botones. */
+	--space-5: 24px; /* Relleno de tarjetas y separación entre bloques. */
+	--space-6: 32px; /* Márgenes de página y separación entre secciones. */
+	--space-7: 48px; /* Aire de portadas y encabezados. */
+	--space-8: 64px; /* Separación máxima entre secciones grandes. */
+	--radius-sm: 10px; /* Casillas y elementos chicos. */
+	--radius-md: 18px; /* Campos, alertas y bloques internos. */
+	--radius-lg: 28px; /* Tarjetas, paneles y bloques de portada. */
+	--radius-pill: 999px; /* Botones y etiquetas de estado: todo lo accionable es píldora. */
+	--control-sm: 40px; /* Botón compacto, solo en escritorio. */
+	--control-md: 48px; /* Alto estándar de botón y campo (mínimo táctil). */
+	--control-lg: 56px; /* Acción principal en celular. */
+	--font-display: "Young Serif", Georgia, serif;
+	--font-body: "Figtree", system-ui, sans-serif;
+	--text-display:
+		400 72px / 72px var(--font-display); /* El nombre Kation y portadas. Una vez por pantalla. */
+	--text-h1: 400 48px / 52px var(--font-display); /* Título de página. */
+	--text-h2: 400 34px / 40px var(--font-display); /* Título de sección. */
+	--text-h3:
+		400 26px / 32px var(--font-display); /* Título de tarjeta o panel. */
+	--text-h4: 400 20px / 26px var(--font-display); /* Subtítulo. */
+	--text-figure:
+		400 40px / 44px var(--font-display); /* Totales y cifras grandes. Activar números tabulares con la clase k-num. */
+	--text-body-lg:
+		500 18px / 27px var(--font-body); /* Lectura y descripciones largas. */
+	--text-body:
+		500 16px / 24px var(--font-body); /* Texto base de la app y de las tablas. */
+	--text-body-strong:
+		800 16px / 24px var(--font-body); /* Énfasis, etiquetas de campo y botones. */
+	--text-small:
+		600 14px / 20px var(--font-body); /* Ayudas, fechas y datos secundarios. */
+	--text-caption:
+		800 12px / 16px var(--font-body); /* Rótulos y estados en MAYÚSCULAS. */
+}
+.display {
+	font-family: var(--font-display);
+	font-size: 72px;
+	line-height: 72px;
+	font-weight: 400;
+	letter-spacing: -1.5px;
+}
+.h1 {
+	font-family: var(--font-display);
+	font-size: 48px;
+	line-height: 52px;
+	font-weight: 400;
+	letter-spacing: -1px;
+}
+.h2 {
+	font-family: var(--font-display);
+	font-size: 34px;
+	line-height: 40px;
+	font-weight: 400;
+	letter-spacing: -0.5px;
+}
+.h3 {
+	font-family: var(--font-display);
+	font-size: 26px;
+	line-height: 32px;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+.h4 {
+	font-family: var(--font-display);
+	font-size: 20px;
+	line-height: 26px;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+.figure {
+	font-family: var(--font-display);
+	font-size: 40px;
+	line-height: 44px;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+.body-lg {
+	font-family: var(--font-body);
+	font-size: 18px;
+	line-height: 27px;
+	font-weight: 500;
+	letter-spacing: 0;
+}
+.body {
+	font-family: var(--font-body);
+	font-size: 16px;
+	line-height: 24px;
+	font-weight: 500;
+	letter-spacing: 0;
+}
+.body-strong {
+	font-family: var(--font-body);
+	font-size: 16px;
+	line-height: 24px;
+	font-weight: 800;
+	letter-spacing: 0;
+}
+.small {
+	font-family: var(--font-body);
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 600;
+	letter-spacing: 0;
+}
+.caption {
+	font-family: var(--font-body);
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 800;
+	letter-spacing: 1.2px;
+}

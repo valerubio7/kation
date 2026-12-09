@@ -3,8 +3,11 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"check": "biome check . && tsc --noEmit",
-		"dev": "bun --hot apps/api/server.ts",
+		"check": "biome check . && tsc --noEmit && tsc -p apps/web --noEmit",
+		"dev": "bun run --parallel dev:api dev:web",
+		"dev:api": "bun --hot apps/api/server.ts",
+		"dev:web": "vite apps/web",
+		"build": "vite build apps/web",
 		"db:reset": "bun shared/db/reset.ts",
 		"user:add": "bun shared/db/add-user.ts",
 		"format": "biome check --write ."
@@ -12,14 +15,24 @@
 	"devDependencies": {
 		"@biomejs/biome": "2.6.10",
 		"@types/bun": "1.4.5",
+		"@types/react": "19.3.3",
+		"@types/react-dom": "19.3.0",
+		"@vitejs/plugin-react": "6.3.1",
 		"drizzle-kit": "0.31.11",
-		"typescript": "7.0.2"
+		"typescript": "7.0.2",
+		"vite": "8.4.2"
 	},
 	"dependencies": {
+		"@fontsource/figtree": "5.3.1",
+		"@fontsource/young-serif": "5.3.1",
+		"@tanstack/react-query": "5.108.7",
+		"@tanstack/react-router": "1.171.0",
 		"better-auth": "1.7.30",
 		"drizzle-orm": "0.45.4",
 		"hono": "5.0.0",
 		"postgres": "4.2.0",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
 		"zod": "4.6.7"
 	}
 }
