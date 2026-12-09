@@ -11,30 +11,30 @@ Cada spec cita la decisión del Log que la origina.
 - S2 Buscar por las 4 cifras devuelve todos los artículos con ese número, el más nuevo primero. "bastaria con buscar los primeros 4 digitos" (L9, L10).
 - S3 Nombre del artículo: "el nombre no puede repetirse" (L5).
 - S4 Datos del artículo: "outlet si/no, el codigo del proveedor, fecha de ingreso"; la fecha de ingreso "la pone el sistema" (L6, L7). Sin categorías: "ya no ira con categoria ni nada de eso" (L2).
-- S5 Variante = artículo + talle + color, sin código propio: "la variante no tiene codigo propio, solo el articulo" (L6). No se repite talle + color en un artículo: "Sí, impedirlo" (L4).
+- S5 Stock = artículo + talle + color + descripción opcional, con su cantidad, sin código propio: "la variante no tiene codigo propio, solo el articulo" (L6); "me gustaria mas stock q variante" (L17). No se repite talle + color + descripción en un artículo, sin distinguir mayúsculas ni espacios de más (L4, L17).
 - S6 Catálogo de talles: "se crea un catalogo de talles y se usan solo esos a modo de convencion" (L12). Cada talle es de letras, números o único, y un artículo no mezcla tipos: "Sí, como proponés" (L4).
 - S7 Catálogo de colores: "se crea un catalogo y solo se usan los disponibles" (L12).
-- S8 Catálogo de ubicaciones: "se crea un catalogo e las ubicaciones disponibles" (L12). Cada variante está en una sola ubicación: "no" a varias (L11). El muestrario no tiene trato especial: es una ubicación más si alguien la crea (L15).
+- S8 Catálogo de ubicaciones: "se crea un catalogo e las ubicaciones disponibles" (L12). La ubicación es del artículo: "un mismo articulo se juntan todas las variantes en la misma ubicacion"; se elige al crearlo y se puede cambiar (L17). El muestrario no tiene trato especial: es una ubicación más si alguien la crea (L15).
 - S9 Los catálogos los carga cualquier usuario desde Kation: "los catalogos se pueden crear desde cualquier usuario no por terminal" (L13).
 - S10 Sin clasificar: cada artículo tiene una cantidad "sin clasificar" que no se vende; el ingreso de mercadería la aumenta (L14, L15).
 - S11 Artículo nuevo: si llega algo que nunca se cargó, se crea en ese momento y recibe su código (L15: "dale").
-- S12 Clasificar: cada prenda identificada pasa una unidad de sin clasificar a su variante; las cargas suman, nunca reemplazan; la primera vez que aparece una variante se elige su ubicación (L14, L15: "dale").
+- S12 Clasificar: cada prenda identificada pasa una unidad de sin clasificar a su fila de stock (talle + color + descripción); las cargas suman, nunca reemplazan (L14, L15: "dale").
 - S13 No se puede clasificar más de lo que hay sin clasificar (L15: "dale").
 - S14 Faltantes: lo que queda sin clasificar se ve en el artículo (L15: "dale").
-- S15 Corregir la cantidad de una variante con lo contado (L15: "dale"). Cambiar la ubicación de una variante (L15: "dale").
-- S16 Solo se venden variantes; lo sin clasificar nunca se ofrece (L14).
+- S15 Corregir la cantidad de una fila de stock con lo contado (L15: "dale"). Cambiar la ubicación de un artículo (L15, L17).
+- S16 Solo se vende lo que está en stock con talle y color; lo sin clasificar nunca se ofrece (L14).
 - S17 Las pantallas funcionan en celular y en computadora (L15).
 
 Fuera de esta etapa: fotos (dependen del hosting), reservas (etapa 2), etiquetas.
 
 ## Tasks
 
-| ID  | Specs           | Qué                                                                                                                          | Ruta   | Commit  |
-| --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ | ------- |
-| T1  | S1, S3-S8, S10  | Tablas: catálogos de talles, colores y ubicaciones; artículos; variantes; con sus reglas en la base                          | worker | 44157c9 |
-| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas | —      | —       |
-| T3  | S17             | Base de las pantallas: app web, login con Google, navegación (decisiones a consultar)                                        | —      | —       |
-| T4  | S2, S9-S15, S17 | Pantallas de stock: catálogos, artículos, ingreso, clasificar, corregir y mover                                              | —      | —       |
+| ID  | Specs           | Qué                                                                                                                          | Ruta   | Commit           |
+| --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- |
+| T1  | S1, S3-S8, S10  | Tablas: catálogos de talles, colores y ubicaciones; artículos; stock; con sus reglas en la base                              | worker | 44157c9, f1c9245 |
+| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas | —      | —                |
+| T3  | S17             | Base de las pantallas: app web, login con Google, navegación (decisiones a consultar)                                        | —      | —                |
+| T4  | S2, S9-S15, S17 | Pantallas de stock: catálogos, artículos, ingreso, clasificar, corregir y mover                                              | —      | —                |
 
 ## Log
 
@@ -54,3 +54,5 @@ Fuera de esta etapa: fotos (dependen del hosting), reservas (etapa 2), etiquetas
 - L14 Bultos según la operación actual (texto de la usuaria: hoy se carga el total del packing list en una "variante sin atributos" oculta; al abrir se carga cada variante y se descuenta de esa; solo se vende lo que tiene talle y color; los conteos en partes se suman; propuesta de contar, etiquetar y cargar en un solo paso). Diseño acordado: cada artículo tiene una cantidad "sin clasificar" ("pondria sin sin registrar o sin clasificar o la q suene mejor"), sin registrar bultos por separado. Etiquetas: "las variantes no tienen codigo distinto dijimos" → sin etiquetas con código de variante.
 - L15 Respuestas a la propuesta final: muestrario "nose eso se define quien crea el catalogo de ubicaciones, es subjetivo"; ingreso de mercadería "no entendi que tengo q responderte" (era una propuesta; se toma como aceptada: desde una pantalla se suma a lo sin clasificar); artículo nuevo "dale"; clasificar "dale pero nose porque decis desde el celular igual" (las pantallas sirven en celular y computadora); más de lo que había "dale"; faltantes "dale"; corregir una cantidad "dale"; cambiar de ubicación "dale"; fotos "dale" (para después).
 - L16 T1 hecho (44157c9): tablas `sizes`, `colors`, `locations`, `articles`, `variants` con sus reglas en la base (rango 1000-9999, número + año único, año calculado de la fecha de ingreso en hora argentina, nombre único sin importar mayúsculas, cantidades nunca negativas, talle del tipo del artículo, no se borra nada en uso). `bun test`: 38 pass.
+- L17 Color: "a lo mejor color no deberia existir y deberia reemplazarse por variante o alguna similar porque hay algunas prendas q tienen estampado o dibujos"; elegida "B": color del catálogo + descripción libre opcional. Ubicación: "no se si asociarle el lugar ya que un mismo articulo se juntan todas las variantes en la misma ubicacion" → la ubicación es del artículo. Nombre: "me gustaria mas stock q variante" → cada fila talle + color + descripción se llama stock (tabla `stock`). Detalles propuestos y aceptados ("dale"): ubicación elegida del catálogo al crear el artículo y cambiable; descripción opcional, sin distinguir mayúsculas ni espacios de más; fila de stock única por talle + color + descripción dentro del artículo. No commitear hasta que la usuaria diga "seguí" o "dale" con la próxima tarea.
+- L18 Ajuste de T1 por L17 (commit f1c9245 tras "segui"): tabla `variants` → `stock` sin ubicación y con `description` (vacía = sin descripción); `articles.location_id` obligatorio; fila única por artículo + talle + color + descripción sin distinguir mayúsculas ni espacios. `bun test`: 43 pass.

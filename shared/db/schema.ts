@@ -100,7 +100,7 @@ export const sizes = pgTable(
 		check("sizes_name_uppercase", sql`${t.name} = upper(${t.name})`),
 		check("sizes_type_check", sql`${t.type} in ${sizeTypes}`),
 		unique("sizes_name_unique").on(t.name),
-		// Target of the variants composite foreign key.
+		// Target of the stock composite foreign key.
 		unique("sizes_id_type_unique").on(t.id, t.type),
 	],
 );
@@ -143,6 +143,9 @@ export const articles = pgTable(
 		outlet: boolean().notNull().default(false),
 		sizeType: text("size_type").notNull(),
 		unsortedQuantity: integer("unsorted_quantity").notNull().default(0),
+		locationId: uuid("location_id")
+			.notNull()
+			.references(() => locations.id, { onDelete: "restrict" }),
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [
@@ -151,13 +154,13 @@ export const articles = pgTable(
 		check("articles_unsorted_quantity_check", sql`${t.unsortedQuantity} >= 0`),
 		unique("articles_year_number_unique").on(t.year, t.number),
 		uniqueIndex("articles_name_unique").on(sql`lower(trim(${t.name}))`),
-		// Target of the variants composite foreign key.
+		// Target of the stock composite foreign key.
 		unique("articles_id_size_type_unique").on(t.id, t.sizeType),
 	],
 );
 
-export const variants = pgTable(
-	"variants",
+export const stock = pgTable(
+	"stock",
 	{
 		id: uuid().primaryKey().defaultRandom(),
 		articleId: uuid("article_id")
@@ -167,28 +170,28 @@ export const variants = pgTable(
 		colorId: uuid("color_id")
 			.notNull()
 			.references(() => colors.id),
-		locationId: uuid("location_id")
-			.notNull()
-			.references(() => locations.id),
+		description: text().notNull().default(""),
 		sizeType: text("size_type").notNull(),
 		quantity: integer().notNull().default(0),
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [
-		check("variants_quantity_check", sql`${t.quantity} >= 0`),
-		unique("variants_article_size_color_unique").on(
+		check("stock_quantity_check", sql`${t.quantity} >= 0`),
+		// Empty description means none, so it is unique too.
+		uniqueIndex("stock_article_size_color_description_unique").on(
 			t.articleId,
 			t.sizeId,
 			t.colorId,
+			sql`lower(trim(${t.description}))`,
 		),
 		// Together these force the size to have the article's size type.
 		foreignKey({
-			name: "variants_size_type_fk",
+			name: "stock_size_type_fk",
 			columns: [t.sizeId, t.sizeType],
 			foreignColumns: [sizes.id, sizes.type],
 		}),
 		foreignKey({
-			name: "variants_article_size_type_fk",
+			name: "stock_article_size_type_fk",
 			columns: [t.articleId, t.sizeType],
 			foreignColumns: [articles.id, articles.sizeType],
 		}),
