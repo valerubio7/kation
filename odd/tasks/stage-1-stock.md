@@ -11,17 +11,17 @@ Cada spec cita la decisión del Log que la origina.
 - S2 Sin búsqueda se ven todos los artículos, del más nuevo al más viejo (L26). Buscar por las 4 cifras devuelve todos los artículos con ese número, el más nuevo primero, y después los que tienen esas cifras en el nombre; el código completo (`1247-26`) devuelve ese artículo (L21). "bastaria con buscar los primeros 4 digitos" (L9, L10).
 - S3 Nombre del artículo: "el nombre no puede repetirse" (L5).
 - S4 Datos del artículo: "outlet si/no, el codigo del proveedor, fecha de ingreso"; la fecha de ingreso "la pone el sistema" (L6, L7). Sin categorías: "ya no ira con categoria ni nada de eso" (L2).
-- S5 Stock = artículo + talle + color + descripción opcional, con su cantidad, sin código propio: "la variante no tiene codigo propio, solo el articulo" (L6); "me gustaria mas stock q variante" (L17). No se repite talle + color + descripción en un artículo, sin distinguir mayúsculas ni espacios de más (L4, L17).
+- S5 Variante = artículo + talle + color + descripción opcional, con su cantidad (stock), sin código propio (L38): "la variante no tiene codigo propio, solo el articulo" (L6); "me gustaria mas stock q variante" (L17). No se repite talle + color + descripción en un artículo, sin distinguir mayúsculas ni espacios de más (L4, L17).
 - S6 Catálogo de talles: "se crea un catalogo de talles y se usan solo esos a modo de convencion" (L12). Cada talle es de letras, números o único, y un artículo no mezcla tipos: "Sí, como proponés" (L4).
 - S7 Catálogo de colores: "se crea un catalogo y solo se usan los disponibles" (L12).
 - S8 Catálogo de ubicaciones: "se crea un catalogo e las ubicaciones disponibles" (L12). La ubicación es del artículo: "un mismo articulo se juntan todas las variantes en la misma ubicacion"; se elige al crearlo y se puede cambiar (L17). El muestrario no tiene trato especial: es una ubicación más si alguien la crea (L15).
 - S9 Los catálogos los carga cualquier usuario desde Kation: "los catalogos se pueden crear desde cualquier usuario no por terminal" (L13).
 - S10 Sin clasificar: cada artículo tiene una cantidad "sin clasificar" que no se vende; el ingreso de mercadería la aumenta (L14, L15).
 - S11 Artículo nuevo: si llega algo que nunca se cargó, se crea en ese momento y recibe su código (L15: "dale").
-- S12 Clasificar: pasa la cantidad indicada (1 o más, L19) de sin clasificar a su fila de stock (talle + color + descripción); las cargas suman, nunca reemplazan (L14, L15: "dale").
+- S12 Clasificar: pasa la cantidad indicada (1 o más, L19) de sin clasificar a su variante (talle + color + descripción); las cargas suman, nunca reemplazan (L14, L15: "dale").
 - S13 No se puede clasificar más de lo que hay sin clasificar (L15: "dale").
 - S14 Faltantes: lo que queda sin clasificar se ve en el artículo (L15: "dale").
-- S15 Corregir la cantidad de una fila de stock con lo contado (L15: "dale"). Cambiar la ubicación de un artículo (L15, L17).
+- S15 Corregir el stock de una variante con lo contado (L15: "dale"). Cambiar la ubicación de un artículo (L15, L17).
 - S16 Solo se vende lo que está en stock con talle y color; lo sin clasificar nunca se ofrece (L14).
 - S17 Las pantallas funcionan en celular y en computadora (L15).
 
@@ -77,3 +77,5 @@ Fuera de esta etapa: reservas (etapa 2), etiquetas.
 - L34 Plan técnico de fotos aceptado ("dale"): carpeta `uploads/` configurable y fuera de git; foto en el artículo y tabla artículo + color + descripción → foto; nombre de archivo al azar; solo JPG, PNG o WebP hasta 10 MB, validando el contenido; el navegador achica antes de subir (~1600 px); solo con sesión; reemplazar o sacar borra el archivo viejo. Por ahora solo servidor y pruebas.
 - L35 T5 hecho, sin commit (pendiente de "seguí"): `articles.photo` y tabla `color_photos`; rutas para subir, reemplazar, sacar y ver fotos (solo con sesión); tipo validado por el contenido del archivo; límite de 10 MB aplicado antes de leer el pedido. `bun test`: 74 pass. `bun run db:reset` vació la base local (usuarios y artículos de ejemplo).
 - L36 "dale segui": commit e27d336 (fotos). Agregado `bun run db:seed` (`modules/stock/seed.ts`): carga los 8 artículos de ejemplo con sus catálogos, solo en una base local, y no hace nada si ya están. Prueba escrita antes (RED), `bun test`: 75 pass.
+- L37 Próxima pantalla: lista de artículos. Propuesta única `design/articulos/01-lista.html` ("Lista mínima": barra con símbolo, buscador y botón de cuenta; filas con foto, código, nombre, OUTLET y "N sin clasificar"; un botón principal "Nuevo artículo"; búsqueda, sin resultados y vacío). Pendiente de aprobación.
+- L38 "habiamos eliminado variante y cambiado por stock no?" / "creo q al final si era mejor variante". Decisión: "Variante, con su stock": la fila talle + color + descripción se llama variante (tabla `variants`) y su cantidad es el stock. Solo cambia el nombre: ubicación del artículo, fotos por color y variante sin código propio siguen igual. Reemplaza el nombre de L17.

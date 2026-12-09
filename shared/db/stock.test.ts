@@ -11,7 +11,7 @@ const sql = postgres(url, { onnotice: () => {} });
 const P = "T1TEST";
 
 async function clean() {
-	await sql`delete from stock where article_id in (select id from articles where trim(name) like ${`${P}%`})`;
+	await sql`delete from variants where article_id in (select id from articles where trim(name) like ${`${P}%`})`;
 	await sql`delete from articles where trim(name) like ${`${P}%`}`;
 	await sql`delete from sizes where name like ${`${P}%`}`;
 	await sql`delete from colors where name like ${`${P}%`}`;
@@ -276,102 +276,102 @@ async function fixtures() {
 
 const vlike = `article_id in (select id from articles where ${like.replace("name like", "trim(name) like")})`;
 
-test("stock: valid insert defaults quantity to 0 and description to empty", async () => {
+test("variants: valid insert defaults quantity to 0 and description to empty", async () => {
 	const f = await fixtures();
-	await sql`insert into stock (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
+	await sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
 	const [r] =
-		await sql`select quantity, description from stock where article_id = ${f.a}`;
+		await sql`select quantity, description from variants where article_id = ${f.a}`;
 	expect(r).toEqual({ quantity: 0, description: "" } as never);
 });
 
-test("stock: has no location column", async () => {
+test("variants: has no location column", async () => {
 	expect(
 		await count(
 			"information_schema.columns",
-			"table_name = 'stock' and column_name = 'location_id'",
+			"table_name = 'variants' and column_name = 'location_id'",
 		),
 	).toBe(0);
 });
 
-test("stock: duplicate article+size+color+description rejected, ignoring case and surrounding spaces", async () => {
+test("variants: duplicate article+size+color+description rejected, ignoring case and surrounding spaces", async () => {
 	const f = await fixtures();
-	await sql`insert into stock (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral')`;
+	await sql`insert into variants (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral')`;
 	for (const d of ["floral", "  FLORAL  "]) {
 		await rejected(
-			"stock",
+			"variants",
 			UNIQUE,
-			"stock_article_size_color_description_unique",
+			"variants_article_size_color_description_unique",
 			() =>
-				sql`insert into stock (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', ${d})`,
+				sql`insert into variants (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', ${d})`,
 			vlike,
 		);
 	}
 });
 
-test("stock: same size+color with a different description accepted", async () => {
+test("variants: same size+color with a different description accepted", async () => {
 	const f = await fixtures();
-	await sql`insert into stock (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral'), (${f.a}, ${f.s}, ${f.c}, 'letters', 'Stripes'), (${f.a}, ${f.s}, ${f.c}, 'letters', '')`;
-	expect(await count("stock", vlike)).toBe(3);
+	await sql`insert into variants (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral'), (${f.a}, ${f.s}, ${f.c}, 'letters', 'Stripes'), (${f.a}, ${f.s}, ${f.c}, 'letters', '')`;
+	expect(await count("variants", vlike)).toBe(3);
 });
 
-test("stock: same size+color with empty description twice rejected", async () => {
+test("variants: same size+color with empty description twice rejected", async () => {
 	const f = await fixtures();
-	await sql`insert into stock (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
+	await sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
 	await rejected(
-		"stock",
+		"variants",
 		UNIQUE,
-		"stock_article_size_color_description_unique",
+		"variants_article_size_color_description_unique",
 		() =>
-			sql`insert into stock (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`,
+			sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`,
 		vlike,
 	);
 });
 
-test("stock: numbers size on a letters article rejected", async () => {
+test("variants: numbers size on a letters article rejected", async () => {
 	const f = await fixtures();
 	await rejected(
-		"stock",
+		"variants",
 		FK,
-		"stock_article_size_type_fk",
+		"variants_article_size_type_fk",
 		() =>
-			sql`insert into stock (article_id, size_id, color_id, size_type) values (${f.a}, ${f.n}, ${f.c}, 'numbers')`,
+			sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.n}, ${f.c}, 'numbers')`,
 		vlike,
 	);
 });
 
-test("stock: negative quantity rejected", async () => {
+test("variants: negative quantity rejected", async () => {
 	const f = await fixtures();
 	await rejected(
-		"stock",
+		"variants",
 		CHECK,
-		"stock_quantity_check",
+		"variants_quantity_check",
 		() =>
-			sql`insert into stock (article_id, size_id, color_id, size_type, quantity) values (${f.a}, ${f.s}, ${f.c}, 'letters', -1)`,
+			sql`insert into variants (article_id, size_id, color_id, size_type, quantity) values (${f.a}, ${f.s}, ${f.c}, 'letters', -1)`,
 		vlike,
 	);
 });
 
-test("stock: deleting a size, color or article in use is rejected", async () => {
+test("variants: deleting a size, color or article in use is rejected", async () => {
 	const f = await fixtures();
-	await sql`insert into stock (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
+	await sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
 	await rejected(
 		"sizes",
 		FK,
-		"stock_size_type_fk",
+		"variants_size_type_fk",
 		() => sql`delete from sizes where id = ${f.s}`,
 		like,
 	);
 	await rejected(
 		"colors",
 		FK,
-		"stock_color_id_colors_id_fk",
+		"variants_color_id_colors_id_fk",
 		() => sql`delete from colors where id = ${f.c}`,
 		like,
 	);
 	await rejected(
 		"articles",
 		FK,
-		"stock_article_id_articles_id_fk",
+		"variants_article_id_articles_id_fk",
 		() => sql`delete from articles where id = ${f.a}`,
 		like,
 	);

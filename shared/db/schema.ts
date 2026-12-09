@@ -100,7 +100,7 @@ export const sizes = pgTable(
 		check("sizes_name_uppercase", sql`${t.name} = upper(${t.name})`),
 		check("sizes_type_check", sql`${t.type} in ${sizeTypes}`),
 		unique("sizes_name_unique").on(t.name),
-		// Target of the stock composite foreign key.
+		// Target of the variants composite foreign key.
 		unique("sizes_id_type_unique").on(t.id, t.type),
 	],
 );
@@ -156,13 +156,13 @@ export const articles = pgTable(
 		check("articles_unsorted_quantity_check", sql`${t.unsortedQuantity} >= 0`),
 		unique("articles_year_number_unique").on(t.year, t.number),
 		uniqueIndex("articles_name_unique").on(sql`lower(trim(${t.name}))`),
-		// Target of the stock composite foreign key.
+		// Target of the variants composite foreign key.
 		unique("articles_id_size_type_unique").on(t.id, t.sizeType),
 	],
 );
 
-export const stock = pgTable(
-	"stock",
+export const variants = pgTable(
+	"variants",
 	{
 		id: uuid().primaryKey().defaultRandom(),
 		articleId: uuid("article_id")
@@ -178,9 +178,9 @@ export const stock = pgTable(
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [
-		check("stock_quantity_check", sql`${t.quantity} >= 0`),
+		check("variants_quantity_check", sql`${t.quantity} >= 0`),
 		// Empty description means none, so it is unique too.
-		uniqueIndex("stock_article_size_color_description_unique").on(
+		uniqueIndex("variants_article_size_color_description_unique").on(
 			t.articleId,
 			t.sizeId,
 			t.colorId,
@@ -188,12 +188,12 @@ export const stock = pgTable(
 		),
 		// Together these force the size to have the article's size type.
 		foreignKey({
-			name: "stock_size_type_fk",
+			name: "variants_size_type_fk",
 			columns: [t.sizeId, t.sizeType],
 			foreignColumns: [sizes.id, sizes.type],
 		}),
 		foreignKey({
-			name: "stock_article_size_type_fk",
+			name: "variants_article_size_type_fk",
 			columns: [t.articleId, t.sizeType],
 			foreignColumns: [articles.id, articles.sizeType],
 		}),
@@ -216,7 +216,7 @@ export const colorPhotos = pgTable(
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [
-		// Same rule as stock: case and extra spaces do not make a new one.
+		// Same rule as variants: case and extra spaces do not make a new one.
 		uniqueIndex("color_photos_article_color_description_unique").on(
 			t.articleId,
 			t.colorId,

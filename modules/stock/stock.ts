@@ -8,7 +8,7 @@ import {
 	colors,
 	locations,
 	sizes,
-	stock,
+	variants,
 } from "../../shared/db/schema";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -338,26 +338,26 @@ export async function getArticle(id: string) {
 	const item = await getItem(db, id);
 	const rows = await db
 		.select({
-			id: stock.id,
+			id: variants.id,
 			size: sizes.name,
 			color: colors.name,
-			description: stock.description,
-			quantity: stock.quantity,
+			description: variants.description,
+			quantity: variants.quantity,
 			photo: colorPhotos.photo,
 		})
-		.from(stock)
-		.innerJoin(sizes, eq(stock.sizeId, sizes.id))
-		.innerJoin(colors, eq(stock.colorId, colors.id))
+		.from(variants)
+		.innerJoin(sizes, eq(variants.sizeId, sizes.id))
+		.innerJoin(colors, eq(variants.colorId, colors.id))
 		.leftJoin(
 			colorPhotos,
 			and(
-				eq(colorPhotos.articleId, stock.articleId),
-				eq(colorPhotos.colorId, stock.colorId),
-				sql`lower(trim(${colorPhotos.description})) = lower(trim(${stock.description}))`,
+				eq(colorPhotos.articleId, variants.articleId),
+				eq(colorPhotos.colorId, variants.colorId),
+				sql`lower(trim(${colorPhotos.description})) = lower(trim(${variants.description}))`,
 			),
 		)
-		.where(eq(stock.articleId, id))
-		.orderBy(asc(sizes.name), asc(colors.name), asc(stock.description));
+		.where(eq(variants.articleId, id))
+		.orderBy(asc(sizes.name), asc(colors.name), asc(variants.description));
 	const photos = await db
 		.select({
 			id: colorPhotos.id,
@@ -375,7 +375,7 @@ export async function getArticle(id: string) {
 	});
 	return {
 		...item,
-		stock: rows.map(withUrl),
+		variants: rows.map(withUrl),
 		colorPhotos: photos.map(withUrl),
 	};
 }
@@ -441,22 +441,22 @@ export async function classify(
 			throw new StockError(409, `Not enough unsorted units: ${left} left`);
 		}
 		await tx.execute(sql`
-			insert into stock (article_id, size_id, color_id, description, size_type, quantity)
+			insert into variants (article_id, size_id, color_id, description, size_type, quantity)
 			values (${id}, ${size.id}, ${color.id}, ${input.description}, ${size.type}, ${input.quantity})
 			on conflict (article_id, size_id, color_id, lower(trim(description)))
-			do update set quantity = stock.quantity + excluded.quantity
+			do update set quantity = variants.quantity + excluded.quantity
 		`);
 		return getItem(tx, id);
 	});
 }
 
-export async function setStockQuantity(id: string, quantity: number) {
+export async function setVariantQuantity(id: string, quantity: number) {
 	const [row] = await db
-		.update(stock)
+		.update(variants)
 		.set({ quantity })
-		.where(eq(stock.id, id))
+		.where(eq(variants.id, id))
 		.returning();
-	if (!row) throw new StockError(404, "Stock row not found");
+	if (!row) throw new StockError(404, "Variant not found");
 	return row;
 }
 

@@ -27,7 +27,7 @@ const EMAIL = "stock-tester@example.com";
 let cookie = "";
 
 async function clean() {
-	await sql`delete from stock where article_id in (select id from articles where trim(name) like ${`${P}%`})`;
+	await sql`delete from variants where article_id in (select id from articles where trim(name) like ${`${P}%`})`;
 	await sql`delete from articles where trim(name) like ${`${P}%`}`;
 	await sql`delete from sizes where name like ${`${P}%`}`;
 	await sql`delete from colors where name like ${`${P}%`}`;
@@ -96,9 +96,9 @@ async function mkArticle(name = `${P} Remera`, sizeType = "letters") {
 const unsorted = async (id: string) =>
 	(await sql`select unsorted_quantity as q from articles where id = ${id}`)[0]
 		.q as number;
-const stockRows = (id: string) =>
+const variantRows = (id: string) =>
 	rows(
-		sql`select size_id, color_id, description, quantity from stock where article_id = ${id} order by description`,
+		sql`select size_id, color_id, description, quantity from variants where article_id = ${id} order by description`,
 	);
 
 test("every stock endpoint answers 401 without a session", async () => {
@@ -111,7 +111,7 @@ test("every stock endpoint answers 401 without a session", async () => {
 		["GET", "/articles/x"],
 		["POST", "/articles/x/entries"],
 		["POST", "/articles/x/classify"],
-		["PUT", "/rows/x/quantity"],
+		["PUT", "/variants/x/quantity"],
 		["PATCH", "/articles/x/location"],
 	]) {
 		const r = await call(m, p, m === "GET" ? undefined : {}, false);
@@ -407,7 +407,7 @@ test("without q, lists every article, newest first", async () => {
 	expect([a.status, b.status]).toEqual([201, 201]);
 });
 
-test("article detail lists stock sorted by size, color, description; unknown ids are 404", async () => {
+test("article detail lists variants sorted by size, color, description; unknown ids are 404", async () => {
 	const id = await mkArticle();
 	const m = await mkSize(`${P}-M`);
 	const s = await mkSize(`${P}-S`);
@@ -429,7 +429,7 @@ test("article detail lists stock sorted by size, color, description; unknown ids
 	const r = await call("GET", `/articles/${id}`);
 	expect(r.status).toBe(200);
 	expect(r.body.unsortedQuantity).toBe(6);
-	expect(r.body.stock.map(({ id: _i, ...x }: Any) => x)).toEqual([
+	expect(r.body.variants.map(({ id: _i, ...x }: Any) => x)).toEqual([
 		{
 			size: `${P}-M`,
 			color: `${P} Azul`,
@@ -523,7 +523,9 @@ test("classify moves units and accumulates on the same size+color+description", 
 		description: "  ",
 		quantity: 2,
 	});
-	expect(await stockRows(id)).toMatchObject([{ description: "", quantity: 7 }]);
+	expect(await variantRows(id)).toMatchObject([
+		{ description: "", quantity: 7 },
+	]);
 	await call("POST", `/articles/${id}/classify`, {
 		sizeId: m,
 		colorId: rosa,
@@ -536,7 +538,7 @@ test("classify moves units and accumulates on the same size+color+description", 
 		description: "FLORAL",
 		quantity: 1,
 	});
-	expect(await stockRows(id)).toMatchObject([
+	expect(await variantRows(id)).toMatchObject([
 		{ description: "", quantity: 7 },
 		{ description: "Floral", quantity: 2 },
 	]);
@@ -558,7 +560,7 @@ test("classify refuses more than available, changing nothing", async () => {
 		body: { error: "Not enough unsorted units: 3 left" },
 	});
 	expect(await unsorted(id)).toBe(3);
-	expect(await stockRows(id)).toEqual([]);
+	expect(await variantRows(id)).toEqual([]);
 });
 
 test("classify refuses a size of another type, changing nothing", async () => {
@@ -576,7 +578,7 @@ test("classify refuses a size of another type, changing nothing", async () => {
 		body: { error: `Size ${P}-42 is not a letters size` },
 	});
 	expect(await unsorted(id)).toBe(3);
-	expect(await stockRows(id)).toEqual([]);
+	expect(await variantRows(id)).toEqual([]);
 });
 
 test("classify: invalid input is 400, unknown size or color is 404, nothing changes", async () => {
@@ -608,7 +610,7 @@ test("classify: invalid input is 400, unknown size or color is 404, nothing chan
 		}),
 	).toEqual({ status: 404, body: { error: "Color not found" } });
 	expect(await unsorted(id)).toBe(3);
-	expect(await stockRows(id)).toEqual([]);
+	expect(await variantRows(id)).toEqual([]);
 });
 
 test("two concurrent classifies of the last unit: exactly one succeeds, unsorted ends at 0", async () => {
@@ -630,10 +632,10 @@ test("two concurrent classifies of the last unit: exactly one succeeds, unsorted
 		error: "Not enough unsorted units: 0 left",
 	});
 	expect(await unsorted(id)).toBe(0);
-	expect(await stockRows(id)).toMatchObject([{ quantity: 1 }]);
+	expect(await variantRows(id)).toMatchObject([{ quantity: 1 }]);
 });
 
-test("correction sets the quantity (0 allowed); negative or non-integer is 400; unknown row is 404", async () => {
+test("correction sets the quantity (0 allowed); negative or non-integer is 400; unknown variant is 404", async () => {
 	const id = await mkArticle();
 	const m = await mkSize();
 	const rosa = await mkColor();
@@ -643,24 +645,27 @@ test("correction sets the quantity (0 allowed); negative or non-integer is 400; 
 		colorId: rosa,
 		quantity: 4,
 	});
-	const [row] = await stockRows(id).then(
-		() => sql`select id from stock where article_id = ${id}`,
+	const [row] = await variantRows(id).then(
+		() => sql`select id from variants where article_id = ${id}`,
 	);
-	const a = await call("PUT", `/rows/${row.id}/quantity`, { quantity: 9 });
+	const a = await call("PUT", `/variants/${row.id}/quantity`, { quantity: 9 });
 	expect(a.status).toBe(200);
 	expect(a.body).toMatchObject({ id: row.id, quantity: 9 });
 	expect(
-		(await call("PUT", `/rows/${row.id}/quantity`, { quantity: 0 })).body
+		(await call("PUT", `/variants/${row.id}/quantity`, { quantity: 0 })).body
 			.quantity,
 	).toBe(0);
 	for (const q of [-1, 1.5, "3"])
 		expect(
-			(await call("PUT", `/rows/${row.id}/quantity`, { quantity: q })).status,
+			(await call("PUT", `/variants/${row.id}/quantity`, { quantity: q }))
+				.status,
 		).toBe(400);
-	expect(await stockRows(id)).toMatchObject([{ quantity: 0 }]);
+	expect(await variantRows(id)).toMatchObject([{ quantity: 0 }]);
 	expect(
-		await call("PUT", `/rows/${crypto.randomUUID()}/quantity`, { quantity: 1 }),
-	).toEqual({ status: 404, body: { error: "Stock row not found" } });
+		await call("PUT", `/variants/${crypto.randomUUID()}/quantity`, {
+			quantity: 1,
+		}),
+	).toEqual({ status: 404, body: { error: "Variant not found" } });
 });
 
 test("location change moves the article; unknown or invalid location changes nothing", async () => {

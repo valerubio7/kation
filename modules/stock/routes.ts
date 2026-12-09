@@ -117,10 +117,10 @@ stockRoutes.post("/articles/:id/classify", async (c) => {
 		await s.classify(articleId, await parse(bodies.classify, c.req.raw)),
 	);
 });
-stockRoutes.put("/rows/:id/quantity", async (c) => {
-	const rowId = id(c.req.param("id"), "Stock row");
+stockRoutes.put("/variants/:id/quantity", async (c) => {
+	const variantId = id(c.req.param("id"), "Variant");
 	const { quantity } = await parse(bodies.correction, c.req.raw);
-	return c.json(await s.setStockQuantity(rowId, quantity));
+	return c.json(await s.setVariantQuantity(variantId, quantity));
 });
 stockRoutes.patch("/articles/:id/location", async (c) => {
 	const articleId = id(c.req.param("id"), "Article");

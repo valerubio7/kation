@@ -43,7 +43,7 @@ const WEBP = new Uint8Array([
 const files = () => readdirSync(uploads);
 
 async function clean() {
-	await sql`delete from stock where article_id in (select id from articles where name like ${`${P}%`})`;
+	await sql`delete from variants where article_id in (select id from articles where name like ${`${P}%`})`;
 	await sql`delete from articles where name like ${`${P}%`}`;
 	await sql`delete from sizes where name like ${`${P}%`}`;
 	await sql`delete from colors where name like ${`${P}%`}`;
@@ -236,7 +236,7 @@ test("rejects bad uploads and writes nothing", async () => {
 	expect((await json("GET", `/articles/${art.id}`)).body.photo).toBeNull();
 });
 
-test("color photos: upsert, stock rows, detail, delete", async () => {
+test("color photos: upsert, variants, detail, delete", async () => {
 	const { art, red, blue } = await setup();
 	const put = (colorId: string, description: string, bytes = PNG) =>
 		form("PUT", `/articles/${art.id}/color-photos`, {
@@ -273,7 +273,7 @@ test("color photos: upsert, stock rows, detail, delete", async () => {
 		photo: expect.stringMatching(/^\/api\/stock\/photos\/.+\.jpg$/),
 	});
 	const plain = detail.colorPhotos.find((p: Any) => p.description === "");
-	for (const r of detail.stock) {
+	for (const r of detail.variants) {
 		const expected =
 			r.color === `${P}-red` && r.description.toLowerCase() === "stripes"
 				? stripes.photo
@@ -284,7 +284,7 @@ test("color photos: upsert, stock rows, detail, delete", async () => {
 	}
 	// Both sizes of red + stripes share the photo.
 	expect(
-		detail.stock.filter((r: Any) => r.photo === stripes.photo),
+		detail.variants.filter((r: Any) => r.photo === stripes.photo),
 	).toHaveLength(2);
 
 	const unknownColor = await put("00000000-0000-4000-8000-000000000000", "");
