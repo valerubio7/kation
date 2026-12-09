@@ -7,13 +7,13 @@ import {
 	index,
 	integer,
 	pgTable,
-	smallint,
 	text,
 	timestamp,
 	unique,
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import { SIZE_TYPES, SIZES } from "../../modules/stock/sizes";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -86,24 +86,11 @@ export const verifications = pgTable(
 	(t) => [index("verifications_identifier_idx").on(t.identifier)],
 );
 
-const sizeTypes = sql`('letters', 'numbers', 'single')`;
-
-export const sizes = pgTable(
-	"sizes",
-	{
-		id: uuid().primaryKey().defaultRandom(),
-		name: text().notNull(),
-		type: text().notNull(),
-		createdAt: timestamptz("created_at").notNull().defaultNow(),
-	},
-	(t) => [
-		check("sizes_name_uppercase", sql`${t.name} = upper(${t.name})`),
-		check("sizes_type_check", sql`${t.type} in ${sizeTypes}`),
-		unique("sizes_name_unique").on(t.name),
-		// Target of the variants composite foreign key.
-		unique("sizes_id_type_unique").on(t.id, t.type),
-	],
+// (size_type, size) pairs a variant may have, built from the fixed sizes.
+const sizePairs = sql.raw(
+	`(${SIZES.map((s) => `('${s.type}', '${s.name}')`).join(", ")})`,
 );
+const sizeTypes = sql.raw(`(${SIZE_TYPES.map((t) => `'${t}'`).join(", ")})`);
 
 export const colors = pgTable(
 	"colors",
@@ -129,15 +116,12 @@ export const articles = pgTable(
 	"articles",
 	{
 		id: uuid().primaryKey().defaultRandom(),
-		number: integer().notNull(),
+		code: text().notNull(),
 		enteredOn: date("entered_on")
 			.notNull()
 			.default(
 				sql`(now() at time zone 'America/Argentina/Buenos_Aires')::date`,
 			),
-		year: smallint()
-			.notNull()
-			.generatedAlwaysAs(sql`extract(year from entered_on)`),
 		name: text().notNull(),
 		supplierCode: text("supplier_code"),
 		outlet: boolean().notNull().default(false),
@@ -151,10 +135,13 @@ export const articles = pgTable(
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [
-		check("articles_number_range", sql`${t.number} between 1000 and 9999`),
+		check(
+			"articles_code_format",
+			sql`${t.code} ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$' and char_length(${t.code}) <= 20`,
+		),
 		check("articles_size_type_check", sql`${t.sizeType} in ${sizeTypes}`),
 		check("articles_unsorted_quantity_check", sql`${t.unsortedQuantity} >= 0`),
-		unique("articles_year_number_unique").on(t.year, t.number),
+		unique("articles_code_unique").on(t.code),
 		uniqueIndex("articles_name_unique").on(sql`lower(trim(${t.name}))`),
 		// Target of the variants composite foreign key.
 		unique("articles_id_size_type_unique").on(t.id, t.sizeType),
@@ -168,7 +155,7 @@ export const variants = pgTable(
 		articleId: uuid("article_id")
 			.notNull()
 			.references(() => articles.id),
-		sizeId: uuid("size_id").notNull(),
+		size: text().notNull(),
 		colorId: uuid("color_id")
 			.notNull()
 			.references(() => colors.id),
@@ -179,19 +166,18 @@ export const variants = pgTable(
 	},
 	(t) => [
 		check("variants_quantity_check", sql`${t.quantity} >= 0`),
+		check(
+			"variants_size_check",
+			sql`(${t.sizeType}, ${t.size}) in ${sizePairs}`,
+		),
 		// Empty description means none, so it is unique too.
 		uniqueIndex("variants_article_size_color_description_unique").on(
 			t.articleId,
-			t.sizeId,
+			t.size,
 			t.colorId,
 			sql`lower(trim(${t.description}))`,
 		),
-		// Together these force the size to have the article's size type.
-		foreignKey({
-			name: "variants_size_type_fk",
-			columns: [t.sizeId, t.sizeType],
-			foreignColumns: [sizes.id, sizes.type],
-		}),
+		// Forces the size format to be the article's.
 		foreignKey({
 			name: "variants_article_size_type_fk",
 			columns: [t.articleId, t.sizeType],

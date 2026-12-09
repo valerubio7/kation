@@ -45,7 +45,6 @@ const files = () => readdirSync(uploads);
 async function clean() {
 	await sql`delete from variants where article_id in (select id from articles where name like ${`${P}%`})`;
 	await sql`delete from articles where name like ${`${P}%`}`;
-	await sql`delete from sizes where name like ${`${P}%`}`;
 	await sql`delete from colors where name like ${`${P}%`}`;
 	await sql`delete from locations where name like ${`${P}%`}`;
 	for (const f of files()) await rm(join(uploads, f), { force: true });
@@ -112,14 +111,13 @@ const blob = (bytes: Uint8Array, type = "image/png") =>
 
 async function setup() {
 	const loc = (await json("POST", "/locations", { name: `${P}-loc` })).body;
-	const m = (await json("POST", "/sizes", { name: `${P}M`, type: "letters" }))
-		.body;
-	const l = (await json("POST", "/sizes", { name: `${P}L`, type: "letters" }))
-		.body;
+	const m = "M";
+	const l = "L";
 	const red = (await json("POST", "/colors", { name: `${P}-red` })).body;
 	const blue = (await json("POST", "/colors", { name: `${P}-blue` })).body;
 	const art = (
 		await json("POST", "/articles", {
+			code: "PH-1",
 			name: `${P} shirt`,
 			sizeType: "letters",
 			locationId: loc.id,
@@ -133,7 +131,7 @@ async function setup() {
 		[m, blue, "stripes"],
 	] as const)
 		await json("POST", `/articles/${art.id}/classify`, {
-			sizeId: size.id,
+			size,
 			colorId: color.id,
 			description,
 			quantity: 1,

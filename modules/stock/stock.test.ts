@@ -29,7 +29,6 @@ let cookie = "";
 async function clean() {
 	await sql`delete from variants where article_id in (select id from articles where trim(name) like ${`${P}%`})`;
 	await sql`delete from articles where trim(name) like ${`${P}%`}`;
-	await sql`delete from sizes where name like ${`${P}%`}`;
 	await sql`delete from colors where name like ${`${P}%`}`;
 	await sql`delete from locations where name like ${`${P}%`}`;
 }
@@ -71,35 +70,81 @@ async function call(method: string, path: string, body?: unknown, auth = true) {
 }
 
 const rows = async (q: Promise<unknown>) => Array.from((await q) as Any[]);
-const year = async () =>
-	(
-		await sql`select extract(year from now() at time zone 'America/Argentina/Buenos_Aires')::int as y`
-	)[0].y as number;
-// First number a new article of the current year should get.
-const baseNumber = async () =>
-	(
-		await sql`select coalesce(max(number) + 1, 1000)::int as n from articles where year = ${await year()}`
-	)[0].n as number;
-const yy = async () => String((await year()) % 100).padStart(2, "0");
+// Unique article codes within a run (the table is cleaned before each test).
+let seq = 0;
+const nextCode = () => `${P}-${++seq}`;
+const article = (name: string, loc: string, extra: object = {}) =>
+	call("POST", "/articles", {
+		code: nextCode(),
+		name,
+		sizeType: "letters",
+		locationId: loc,
+		...extra,
+	});
 
 const mkLocation = async (name = `${P} Deposito`) =>
 	(await call("POST", "/locations", { name })).body.id as string;
-const mkSize = async (name = `${P}-M`, type = "letters") =>
-	(await call("POST", "/sizes", { name, type })).body.id as string;
 const mkColor = async (name = `${P} Rosa`) =>
 	(await call("POST", "/colors", { name })).body.id as string;
 async function mkArticle(name = `${P} Remera`, sizeType = "letters") {
 	const locationId = await mkLocation(`${P} Loc ${name}`);
-	return (await call("POST", "/articles", { name, sizeType, locationId })).body
-		.id as string;
+	return (
+		await call("POST", "/articles", {
+			code: nextCode(),
+			name,
+			sizeType,
+			locationId,
+		})
+	).body.id as string;
 }
 const unsorted = async (id: string) =>
 	(await sql`select unsorted_quantity as q from articles where id = ${id}`)[0]
 		.q as number;
 const variantRows = (id: string) =>
 	rows(
-		sql`select size_id, color_id, description, quantity from variants where article_id = ${id} order by description`,
+		sql`select size, color_id, description, quantity from variants where article_id = ${id} order by description`,
 	);
+
+test("sizes: the fixed list, ordered by format then table row, with equivalents", async () => {
+	const r = await call("GET", "/sizes");
+	expect(r.status).toBe(200);
+	expect(r.body.map((s: Any) => `${s.type}:${s.name}`)).toEqual([
+		..."XS S M L XL 2XL 3XL".split(" ").map((n) => `letters:${n}`),
+		..."34 36 38 40 42 44 46".split(" ").map((n) => `numbers:${n}`),
+		..."1 2 3 4 5 6".split(" ").map((n) => `numbered:${n}`),
+		..."85 90 95 100 105 110".split(" ").map((n) => `asian:${n}`),
+		"single:ÚNICO",
+	]);
+	const by = (n: string) => r.body.find((s: Any) => s.name === n);
+	expect(by("XS").equivalents).toEqual(["34", "85"]);
+	expect(by("M").equivalents).toEqual(["38", "2", "95"]);
+	expect(by("38").equivalents).toEqual(["M", "2", "95"]);
+	expect(by("3XL").equivalents).toEqual(["46", "6"]);
+	expect(by("6").equivalents).toEqual(["3XL", "46"]);
+	expect(by("110").equivalents).toEqual(["2XL", "44", "5"]);
+	expect(by("ÚNICO").equivalents).toEqual([]);
+});
+
+test("sizes and equivalences cannot be changed: those routes do not exist", async () => {
+	const id = crypto.randomUUID();
+	for (const [m, p, b] of [
+		["POST", "/sizes", { name: "XXL", type: "letters" }],
+		["PUT", "/sizes", {}],
+		["DELETE", "/sizes/M", undefined],
+		["GET", "/size-equivalences", undefined],
+		["POST", "/size-equivalences", {}],
+		["DELETE", `/size-equivalences/${id}`, undefined],
+		["PUT", `/size-equivalences/${id}/cells/letters`, { sizeId: null }],
+	] as [string, string, unknown][]) {
+		const res = await app.request(`/api/stock${p}`, {
+			method: m,
+			headers: { cookie, "content-type": "application/json" },
+			body: b === undefined ? undefined : JSON.stringify(b),
+		});
+		expect([m, p, res.status]).toEqual([m, p, 404]);
+	}
+	expect((await call("GET", "/sizes")).body).toHaveLength(27);
+});
 
 test("every stock endpoint answers 401 without a session", async () => {
 	for (const [m, p] of [
@@ -122,38 +167,6 @@ test("every stock endpoint answers 401 without a session", async () => {
 			{ error: "Not signed in" },
 		]);
 	}
-});
-
-test("sizes: create uppercases and trims, list is sorted, duplicate is 409", async () => {
-	const a = await call("POST", "/sizes", {
-		name: `  ${P}-m  `,
-		type: "letters",
-	});
-	expect(a.status).toBe(201);
-	expect(a.body).toMatchObject({ name: `${P}-M`, type: "letters" });
-	await call("POST", "/sizes", { name: `${P}-A`, type: "numbers" });
-	const dup = await call("POST", "/sizes", { name: `${P}-m`, type: "single" });
-	expect(dup).toEqual({
-		status: 409,
-		body: { error: `Size already exists: ${P}-M` },
-	});
-	const list = await call("GET", "/sizes");
-	const mine = list.body
-		.filter((s: Any) => s.name.startsWith(P))
-		.map((s: Any) => s.name);
-	expect(mine).toEqual([`${P}-A`, `${P}-M`]);
-	expect(
-		(
-			await sql`select count(*)::int as n from sizes where name like ${`${P}%`}`
-		)[0].n,
-	).toBe(2);
-});
-
-test("sizes: names are stored as given (uppercased), no aliasing", async () => {
-	await sql`delete from sizes where name = 'XXL'`;
-	const a = await call("POST", "/sizes", { name: "xxl", type: "letters" });
-	expect(a.body.name).toBe("XXL");
-	await sql`delete from sizes where name = 'XXL'`;
 });
 
 test("colors: create trims, duplicate is case-insensitive 409, list sorted", async () => {
@@ -197,10 +210,10 @@ test("locations: create trims, duplicate is case-insensitive 409, list sorted", 
 	).toBe(2);
 });
 
-test("articles: consecutive numbers with code NNNN-YY, shape and defaults", async () => {
-	const base = await baseNumber();
+test("articles: code is stored uppercase, response shape and defaults", async () => {
 	const loc = await mkLocation();
 	const a = await call("POST", "/articles", {
+		code: `  ${P.toLowerCase()}-a1 `,
 		name: `  ${P} Uno `,
 		sizeType: "letters",
 		locationId: loc,
@@ -210,7 +223,7 @@ test("articles: consecutive numbers with code NNNN-YY, shape and defaults", asyn
 	expect(a.status).toBe(201);
 	expect(a.body).toEqual({
 		id: a.body.id,
-		code: `${base}-${await yy()}`,
+		code: `${P}-A1`,
 		name: `${P} Uno`,
 		outlet: true,
 		supplierCode: "SUP-1",
@@ -218,30 +231,108 @@ test("articles: consecutive numbers with code NNNN-YY, shape and defaults", asyn
 		location: `${P} Deposito`,
 		sizeType: "letters",
 		unsortedQuantity: 0,
+		stock: 0,
 		photo: null,
 	});
 	expect(a.body.enteredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-	const b = await call("POST", "/articles", {
-		name: `${P} Dos`,
-		sizeType: "single",
+	expect(
+		(await sql`select code from articles where id = ${a.body.id}`)[0].code,
+	).toBe(`${P}-A1`);
+	const b = await article(`${P} Dos`, loc, { sizeType: "single" });
+	expect(b.body).toMatchObject({ outlet: false, supplierCode: null });
+});
+
+const CODE_ERROR =
+	"Code must be 1 to 20 letters, numbers or single hyphens, without a hyphen at the start or end";
+
+test("articles: code is required", async () => {
+	const loc = await mkLocation();
+	const r = await call("POST", "/articles", {
+		name: `${P} x`,
+		sizeType: "letters",
 		locationId: loc,
 	});
-	expect(b.body.code).toBe(`${base + 1}-${await yy()}`);
-	expect(b.body).toMatchObject({ outlet: false, supplierCode: null });
+	expect(r.status).toBe(400);
+	expect(r.body.error).toStartWith("code: ");
+	expect(
+		(
+			await sql`select count(*)::int as n from articles where name like ${`${P}%`}`
+		)[0].n,
+	).toBe(0);
+});
+
+test("articles: invalid codes are 400 with the exact message and create nothing", async () => {
+	const loc = await mkLocation();
+	for (const code of [
+		"",
+		"  ",
+		"A".repeat(21),
+		"-AB",
+		"AB-",
+		"A--B",
+		"A B",
+		"AÑO",
+		"A_B",
+	]) {
+		const r = await article(`${P} bad`, loc, { code });
+		expect([code, r]).toEqual([
+			code,
+			{ status: 400, body: { error: CODE_ERROR } },
+		]);
+	}
+	expect(
+		(
+			await sql`select count(*)::int as n from articles where name like ${`${P}%`}`
+		)[0].n,
+	).toBe(0);
+});
+
+test("articles: a code of 20 characters is accepted", async () => {
+	const loc = await mkLocation();
+	const code = `${P}-${"9".repeat(16)}`;
+	expect(code).toHaveLength(20);
+	const r = await article(`${P} max`, loc, { code });
+	expect([r.status, r.body.code]).toEqual([201, code]);
+});
+
+test("articles: duplicate code, even in another case, is 409 and creates nothing", async () => {
+	const loc = await mkLocation();
+	await article(`${P} Uno`, loc, { code: `${P}-D1` });
+	const dup = await article(`${P} Dos`, loc, { code: `${P.toLowerCase()}-d1` });
+	expect(dup).toEqual({
+		status: 409,
+		body: { error: `Article code already exists: ${P}-D1` },
+	});
+	expect(
+		(
+			await sql`select count(*)::int as n from articles where name like ${`${P}%`}`
+		)[0].n,
+	).toBe(1);
+});
+
+test("articles: no route changes the code", async () => {
+	const id = await mkArticle();
+	const before = (await call("GET", `/articles/${id}`)).body.code;
+	const loc2 = await mkLocation(`${P} Otro`);
+	const r = await call("PATCH", `/articles/${id}/location`, {
+		locationId: loc2,
+		code: "HACK",
+	});
+	expect([r.status, r.body.code]).toEqual([200, before]);
+	for (const [m, path] of [
+		["PATCH", `/articles/${id}`],
+		["PUT", `/articles/${id}`],
+		["PUT", `/articles/${id}/code`],
+	]) {
+		expect((await call(m, path, { code: "HACK" })).status).toBe(404);
+	}
+	expect((await call("GET", `/articles/${id}`)).body.code).toBe(before);
 });
 
 test("articles: duplicate name (case and spaces) is 409 and creates nothing", async () => {
 	const loc = await mkLocation();
-	await call("POST", "/articles", {
-		name: `${P} Uno`,
-		sizeType: "letters",
-		locationId: loc,
-	});
-	const dup = await call("POST", "/articles", {
-		name: `  ${P} UNO `,
-		sizeType: "letters",
-		locationId: loc,
-	});
+	await article(`${P} Uno`, loc);
+	const dup = await article(`  ${P} UNO `, loc);
 	expect(dup).toEqual({
 		status: 409,
 		body: { error: `Article name already exists: ${P} UNO` },
@@ -253,53 +344,18 @@ test("articles: duplicate name (case and spaces) is 409 and creates nothing", as
 	).toBe(1);
 });
 
-test("articles: no numbers left after 9999 is 409 and creates nothing", async () => {
-	const loc = await mkLocation();
-	const [l] =
-		await sql`select id from locations where name = ${`${P} Deposito`}`;
-	await sql`insert into articles (number, name, size_type, location_id) values (9999, ${`${P} Last`}, 'single', ${l.id})`;
-	const r = await call("POST", "/articles", {
-		name: `${P} Over`,
-		sizeType: "single",
-		locationId: loc,
-	});
-	expect(r).toEqual({
-		status: 409,
-		body: { error: `No article numbers left for ${await year()}` },
-	});
-	expect(
-		(
-			await sql`select count(*)::int as n from articles where name like ${`${P}%`}`
-		)[0].n,
-	).toBe(1);
-});
-
-test("articles: 20 concurrent creations get 20 distinct consecutive numbers", async () => {
-	const base = await baseNumber();
-	const loc = await mkLocation();
-	const res = await Promise.all(
-		Array.from({ length: 20 }, (_, i) =>
-			call("POST", "/articles", {
-				name: `${P} C${i}`,
-				sizeType: "single",
-				locationId: loc,
-			}),
-		),
-	);
-	expect(res.map((r) => r.status)).toEqual(Array(20).fill(201));
-	const nums = res
-		.map((r) => Number(r.body.code.split("-")[0]))
-		.sort((a, b) => a - b);
-	expect(nums).toEqual(Array.from({ length: 20 }, (_, i) => base + i));
-});
-
 test("articles: invalid input is 400 and unknown location is 404", async () => {
 	const loc = await mkLocation();
 	const bad = [
-		{ sizeType: "letters", locationId: loc },
-		{ name: "  ", sizeType: "letters", locationId: loc },
-		{ name: `${P} x`, sizeType: "huge", locationId: loc },
-		{ name: `${P} x`, sizeType: "letters", locationId: "nope" },
+		{ code: nextCode(), sizeType: "letters", locationId: loc },
+		{ code: nextCode(), name: "  ", sizeType: "letters", locationId: loc },
+		{ code: nextCode(), name: `${P} x`, sizeType: "huge", locationId: loc },
+		{
+			code: nextCode(),
+			name: `${P} x`,
+			sizeType: "letters",
+			locationId: "nope",
+		},
 	];
 	for (const b of bad) {
 		const r = await call("POST", "/articles", b);
@@ -307,6 +363,7 @@ test("articles: invalid input is 400 and unknown location is 404", async () => {
 		expect(typeof r.body.error).toBe("string");
 	}
 	const r = await call("POST", "/articles", {
+		code: nextCode(),
 		name: `${P} x`,
 		sizeType: "letters",
 		locationId: crypto.randomUUID(),
@@ -319,83 +376,49 @@ test("articles: invalid input is 400 and unknown location is 404", async () => {
 	).toBe(0);
 });
 
-test("search by 4 digits returns one per year, newest first; by name is contains, case-insensitive", async () => {
-	const base = await baseNumber();
+test("search: code prefix first (by code), then name contains (by name), no duplicates", async () => {
 	const loc = await mkLocation();
-	const a = await call("POST", "/articles", {
-		name: `${P} Camisa Lino`,
-		sizeType: "letters",
-		locationId: loc,
-	});
-	await sql`insert into articles (number, name, size_type, location_id, entered_on) values (${base}, ${`${P} Vieja`}, 'letters', ${loc}, '2020-03-03')`;
-	const byNumber = await call("GET", `/articles?q=${base}`);
-	const mine = byNumber.body.filter((x: Any) => x.name.startsWith(P));
-	expect(mine.map((x: Any) => x.code)).toEqual([a.body.code, `${base}-20`]);
-	expect(mine[1]).toEqual({
-		id: mine[1].id,
-		code: `${base}-20`,
-		name: `${P} Vieja`,
-		outlet: false,
-		supplierCode: null,
-		enteredOn: "2020-03-03",
-		location: `${P} Deposito`,
-		sizeType: "letters",
-		unsortedQuantity: 0,
-		photo: null,
-	});
-	const byName = await call(
-		"GET",
-		`/articles?q=${encodeURIComponent("camisa LINO")}`,
-	);
-	expect(byName.body.map((x: Any) => x.id)).toEqual([a.body.id]);
+	const byName = await article(`${P} Zeta ${P}-B`, loc, { code: `${P}-Z` });
+	const second = await article(`${P} Alfa`, loc, { code: `${P}-B2` });
+	const first = await article(`${P} Beta`, loc, { code: `${P}-B1` });
+	const q = `${P.toLowerCase()}-b`;
+	const r = await call("GET", `/articles?q=${q}`);
+	// Prefix matches by code (B1, B2), then the name match (Z) once.
+	expect(r.body.map((x: Any) => x.id)).toEqual([
+		first.body.id,
+		second.body.id,
+		byName.body.id,
+	]);
+	const names = await call("GET", `/articles?q=${encodeURIComponent("alfa")}`);
+	expect(names.body.map((x: Any) => x.id)).toEqual([second.body.id]);
 	expect((await call("GET", "/articles?q=zzzz-nothing")).body).toEqual([]);
 });
 
-test("search accepts the full code and, with 4 digits, also matches names", async () => {
-	const base = await baseNumber();
+test("search: LIKE metacharacters are literal", async () => {
 	const loc = await mkLocation();
-	const a = await call("POST", "/articles", {
-		name: `${P} Camisa`,
-		sizeType: "letters",
-		locationId: loc,
-	});
-	await sql`insert into articles (number, name, size_type, location_id, entered_on) values (${base}, ${`${P} Vieja`}, 'letters', ${loc}, '2020-03-03')`;
-	const named = await call("POST", "/articles", {
-		name: `${P} Remera ${base}`,
-		sizeType: "letters",
-		locationId: loc,
-	});
-	const byCode = await call("GET", `/articles?q=${base}-20`);
-	expect(byCode.body.map((x: Any) => x.code)).toEqual([`${base}-20`]);
-	const byDigits = await call("GET", `/articles?q=${base}`);
-	const mine = byDigits.body
-		.filter((x: Any) => x.name.startsWith(P))
-		.map((x: Any) => x.id);
-	// Number matches first (newest year first), then name matches.
-	expect(mine).toEqual([a.body.id, mine[1], named.body.id]);
-	expect(byDigits.body.find((x: Any) => x.id === mine[1]).code).toBe(
-		`${base}-20`,
-	);
-	expect(
-		(await call("GET", `/articles?q=${base}-21`)).body.filter((x: Any) =>
-			x.name.startsWith(P),
-		),
-	).toEqual([]);
+	const pct = await article(`${P} 100% algodon`, loc, { code: `${P}-P1` });
+	await article(`${P} 100 lino`, loc, { code: `${P}-P2` });
+	await article(`${P} a_b`, loc, { code: `${P}-P3` });
+	await article(`${P} axb`, loc, { code: `${P}-P4` });
+	await article(`${P} back\\slash`, loc, { code: `${P}-P5` });
+	const ids = async (q: string) =>
+		(await call("GET", `/articles?q=${encodeURIComponent(q)}`)).body.map(
+			(x: Any) => x.name,
+		);
+	expect(await ids("100%")).toEqual([`${P} 100% algodon`]);
+	expect(await ids("a_b")).toEqual([`${P} a_b`]);
+	expect(await ids("%")).toEqual([`${P} 100% algodon`]);
+	expect(await ids("\\")).toEqual([`${P} back\\slash`]);
+	expect(await ids(`${P}-P%`)).toEqual([]);
+	expect(pct.status).toBe(201);
 });
 
 test("without q, lists every article, newest first", async () => {
 	const loc = await mkLocation();
-	const a = await call("POST", "/articles", {
-		name: `${P} Primero`,
-		sizeType: "letters",
-		locationId: loc,
-	});
-	const b = await call("POST", "/articles", {
-		name: `${P} Segundo`,
-		sizeType: "letters",
-		locationId: loc,
-	});
-	await sql`insert into articles (number, name, size_type, location_id, entered_on) values (9998, ${`${P} Viejo`}, 'letters', ${loc}, '2020-03-03')`;
+	await article(`${P} Viejo`, loc);
+	await sql`update articles set created_at = now() - interval '2 days' where name = ${`${P} Viejo`}`;
+	const a = await article(`${P} Primero`, loc);
+	const b = await article(`${P} Segundo`, loc);
 	for (const p of ["/articles", "/articles?q=", "/articles?q=%20"]) {
 		const r = await call("GET", p);
 		expect(r.status).toBe(200);
@@ -407,10 +430,39 @@ test("without q, lists every article, newest first", async () => {
 	expect([a.status, b.status]).toEqual([201, 201]);
 });
 
+test("an article's stock is everything it has: classified plus unsorted", async () => {
+	const id = await mkArticle();
+	const m = "M";
+	const rosa = await mkColor();
+	await call("POST", `/articles/${id}/entries`, { quantity: 10 });
+	await call("POST", `/articles/${id}/classify`, {
+		size: m,
+		colorId: rosa,
+		quantity: 3,
+	});
+	await call("POST", `/articles/${id}/classify`, {
+		size: m,
+		colorId: rosa,
+		description: "con flores",
+		quantity: 2,
+	});
+	const listed = (await call("GET", "/articles")).body.find(
+		(x: Any) => x.id === id,
+	);
+	expect([listed.unsortedQuantity, listed.stock]).toEqual([5, 10]);
+	const detail = (await call("GET", `/articles/${id}`)).body;
+	expect([detail.unsortedQuantity, detail.stock]).toEqual([5, 10]);
+	const rows = await call(
+		"GET",
+		`/articles?q=${encodeURIComponent(listed.name)}`,
+	);
+	expect(rows.body.map((x: Any) => x.stock)).toEqual([10]);
+});
+
 test("article detail lists variants sorted by size, color, description; unknown ids are 404", async () => {
 	const id = await mkArticle();
-	const m = await mkSize(`${P}-M`);
-	const s = await mkSize(`${P}-S`);
+	const m = "M";
+	const s = "S";
 	const rosa = await mkColor(`${P} Rosa`);
 	const azul = await mkColor(`${P} Azul`);
 	await call("POST", `/articles/${id}/entries`, { quantity: 10 });
@@ -421,7 +473,7 @@ test("article detail lists variants sorted by size, color, description; unknown 
 		[m, azul, "a"],
 	])
 		await call("POST", `/articles/${id}/classify`, {
-			sizeId: sz,
+			size: sz,
 			colorId: co,
 			description: d,
 			quantity: 1,
@@ -431,32 +483,36 @@ test("article detail lists variants sorted by size, color, description; unknown 
 	expect(r.body.unsortedQuantity).toBe(6);
 	expect(r.body.variants.map(({ id: _i, ...x }: Any) => x)).toEqual([
 		{
-			size: `${P}-M`,
+			size: "M",
 			color: `${P} Azul`,
 			description: "a",
 			quantity: 1,
 			photo: null,
+			sizeEquivalents: ["38", "2", "95"],
 		},
 		{
-			size: `${P}-M`,
+			size: "M",
 			color: `${P} Azul`,
 			description: "b",
 			quantity: 1,
 			photo: null,
+			sizeEquivalents: ["38", "2", "95"],
 		},
 		{
-			size: `${P}-M`,
+			size: "M",
 			color: `${P} Rosa`,
 			description: "lisa",
 			quantity: 1,
 			photo: null,
+			sizeEquivalents: ["38", "2", "95"],
 		},
 		{
-			size: `${P}-S`,
+			size: "S",
 			color: `${P} Rosa`,
 			description: "",
 			quantity: 1,
 			photo: null,
+			sizeEquivalents: ["36", "1", "90"],
 		},
 	]);
 	const missing = { status: 404, body: { error: "Article not found" } };
@@ -507,18 +563,18 @@ test("a NUL character in text is 400 and creates nothing", async () => {
 
 test("classify moves units and accumulates on the same size+color+description", async () => {
 	const id = await mkArticle();
-	const m = await mkSize();
+	const m = "M";
 	const rosa = await mkColor();
 	await call("POST", `/articles/${id}/entries`, { quantity: 10 });
 	const a = await call("POST", `/articles/${id}/classify`, {
-		sizeId: m,
+		size: m,
 		colorId: rosa,
 		quantity: 5,
 	});
 	expect(a.status).toBe(200);
 	expect(a.body.unsortedQuantity).toBe(5);
 	await call("POST", `/articles/${id}/classify`, {
-		sizeId: m,
+		size: m,
 		colorId: rosa,
 		description: "  ",
 		quantity: 2,
@@ -527,13 +583,13 @@ test("classify moves units and accumulates on the same size+color+description", 
 		{ description: "", quantity: 7 },
 	]);
 	await call("POST", `/articles/${id}/classify`, {
-		sizeId: m,
+		size: m,
 		colorId: rosa,
 		description: "  Floral ",
 		quantity: 1,
 	});
 	await call("POST", `/articles/${id}/classify`, {
-		sizeId: m,
+		size: m,
 		colorId: rosa,
 		description: "FLORAL",
 		quantity: 1,
@@ -547,11 +603,11 @@ test("classify moves units and accumulates on the same size+color+description", 
 
 test("classify refuses more than available, changing nothing", async () => {
 	const id = await mkArticle();
-	const m = await mkSize();
+	const m = "M";
 	const rosa = await mkColor();
 	await call("POST", `/articles/${id}/entries`, { quantity: 3 });
 	const r = await call("POST", `/articles/${id}/classify`, {
-		sizeId: m,
+		size: m,
 		colorId: rosa,
 		quantity: 4,
 	});
@@ -563,48 +619,66 @@ test("classify refuses more than available, changing nothing", async () => {
 	expect(await variantRows(id)).toEqual([]);
 });
 
-test("classify refuses a size of another type, changing nothing", async () => {
-	const id = await mkArticle(`${P} Pantalon`, "letters");
-	const n = await mkSize(`${P}-42`, "numbers");
+test("classify takes the size by name, normalizing case and spaces", async () => {
+	const id = await mkArticle();
 	const rosa = await mkColor();
 	await call("POST", `/articles/${id}/entries`, { quantity: 3 });
 	const r = await call("POST", `/articles/${id}/classify`, {
-		sizeId: n,
+		size: " m ",
+		colorId: rosa,
+		quantity: 1,
+	});
+	expect(r.status).toBe(200);
+	expect(await variantRows(id)).toMatchObject([{ size: "M", quantity: 1 }]);
+	const art = await call("GET", `/articles/${id}`);
+	expect(art.body.variants[0]).toMatchObject({
+		size: "M",
+		sizeEquivalents: ["38", "2", "95"],
+	});
+});
+
+test("classify refuses a size of another type, changing nothing", async () => {
+	const id = await mkArticle(`${P} Pantalon`, "letters");
+	const n = "42";
+	const rosa = await mkColor();
+	await call("POST", `/articles/${id}/entries`, { quantity: 3 });
+	const r = await call("POST", `/articles/${id}/classify`, {
+		size: n,
 		colorId: rosa,
 		quantity: 1,
 	});
 	expect(r).toEqual({
 		status: 400,
-		body: { error: `Size ${P}-42 is not a letters size` },
+		body: { error: `Size 42 is not a letters size` },
 	});
 	expect(await unsorted(id)).toBe(3);
 	expect(await variantRows(id)).toEqual([]);
 });
 
-test("classify: invalid input is 400, unknown size or color is 404, nothing changes", async () => {
+test("classify: invalid input is 400, unknown color is 404, nothing changes", async () => {
 	const id = await mkArticle();
-	const m = await mkSize();
+	const m = "M";
 	const rosa = await mkColor();
 	await call("POST", `/articles/${id}/entries`, { quantity: 3 });
 	for (const b of [
-		{ sizeId: m, colorId: rosa, quantity: 0 },
-		{ sizeId: m, colorId: rosa, quantity: 1.5 },
-		{ sizeId: m, quantity: 1 },
-		{ sizeId: "x", colorId: rosa, quantity: 1 },
+		{ size: m, colorId: rosa, quantity: 0 },
+		{ size: m, colorId: rosa, quantity: 1.5 },
+		{ size: m, quantity: 1 },
+		{ size: "", colorId: rosa, quantity: 1 },
 	])
 		expect((await call("POST", `/articles/${id}/classify`, b)).status).toBe(
 			400,
 		);
 	expect(
 		await call("POST", `/articles/${id}/classify`, {
-			sizeId: crypto.randomUUID(),
+			size: "XXL",
 			colorId: rosa,
 			quantity: 1,
 		}),
-	).toEqual({ status: 404, body: { error: "Size not found" } });
+	).toEqual({ status: 400, body: { error: "Unknown size: XXL" } });
 	expect(
 		await call("POST", `/articles/${id}/classify`, {
-			sizeId: m,
+			size: m,
 			colorId: crypto.randomUUID(),
 			quantity: 1,
 		}),
@@ -615,13 +689,13 @@ test("classify: invalid input is 400, unknown size or color is 404, nothing chan
 
 test("two concurrent classifies of the last unit: exactly one succeeds, unsorted ends at 0", async () => {
 	const id = await mkArticle();
-	const m = await mkSize();
+	const m = "M";
 	const rosa = await mkColor();
 	await call("POST", `/articles/${id}/entries`, { quantity: 1 });
 	const res = await Promise.all(
 		[1, 2].map(() =>
 			call("POST", `/articles/${id}/classify`, {
-				sizeId: m,
+				size: m,
 				colorId: rosa,
 				quantity: 1,
 			}),
@@ -637,11 +711,11 @@ test("two concurrent classifies of the last unit: exactly one succeeds, unsorted
 
 test("correction sets the quantity (0 allowed); negative or non-integer is 400; unknown variant is 404", async () => {
 	const id = await mkArticle();
-	const m = await mkSize();
+	const m = "M";
 	const rosa = await mkColor();
 	await call("POST", `/articles/${id}/entries`, { quantity: 4 });
 	await call("POST", `/articles/${id}/classify`, {
-		sizeId: m,
+		size: m,
 		colorId: rosa,
 		quantity: 4,
 	});

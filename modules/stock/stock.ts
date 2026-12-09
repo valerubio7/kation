@@ -1,15 +1,15 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { db } from "../../shared/db/client";
 import {
 	articles,
 	colorPhotos,
 	colors,
 	locations,
-	sizes,
 	variants,
 } from "../../shared/db/schema";
+import { findSize, SIZES, type SizeType } from "./sizes";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -35,21 +35,7 @@ const byName = <T extends { name: unknown }>(t: T) => asc(t.name as never);
 
 // Catalogs
 
-export const listSizes = () => db.select().from(sizes).orderBy(asc(sizes.name));
-
-export async function createSize(input: {
-	name: string;
-	type: "letters" | "numbers" | "single";
-}) {
-	const { name } = input;
-	const [row] = await db
-		.insert(sizes)
-		.values({ name, type: input.type })
-		.onConflictDoNothing()
-		.returning();
-	if (!row) throw new StockError(409, `Size already exists: ${name}`);
-	return row;
-}
+export const listSizes = () => SIZES;
 
 export const listColors = () =>
 	db.select().from(colors).orderBy(byName(colors));
@@ -212,8 +198,7 @@ export async function removeColorPhoto(id: string, photoId: string) {
 
 const itemColumns = {
 	id: articles.id,
-	number: articles.number,
-	year: articles.year,
+	code: articles.code,
 	name: articles.name,
 	outlet: articles.outlet,
 	supplierCode: articles.supplierCode,
@@ -221,12 +206,13 @@ const itemColumns = {
 	location: locations.name,
 	sizeType: articles.sizeType,
 	unsortedQuantity: articles.unsortedQuantity,
+	// Everything the article has: classified (its variants) plus unsorted.
+	stock: sql<number>`(${articles.unsortedQuantity} + coalesce((select sum(${variants.quantity}) from ${variants} where ${variants.articleId} = ${articles.id}), 0))::int`,
 	photo: articles.photo,
 };
 
-function toItem(r: { number: number; year: number; [k: string]: unknown }) {
-	const { number, year, photo, ...rest } = r;
-	const code = `${number}-${String(year % 100).padStart(2, "0")}`;
+function toItem(r: { code: string; [k: string]: unknown }) {
+	const { code, photo, ...rest } = r;
 	// Keep `code` right after `id`.
 	const { id, ...others } = rest;
 	return { id, code, ...others, photo: photoUrl(photo as string | null) } as {
@@ -239,6 +225,7 @@ function toItem(r: { number: number; year: number; [k: string]: unknown }) {
 		location: string;
 		sizeType: string;
 		unsortedQuantity: number;
+		stock: number;
 		photo: string | null;
 	};
 }
@@ -257,13 +244,22 @@ async function getItem(x: Pick<typeof db, "select">, id: string) {
 
 export const getArticleItem = (id: string) => getItem(db, id);
 
+const CODE_FORMAT = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
+
 export async function createArticle(input: {
+	code: string;
 	name: string;
-	sizeType: "letters" | "numbers" | "single";
+	sizeType: SizeType;
 	locationId: string;
 	supplierCode?: string;
 	outlet?: boolean;
 }) {
+	const code = input.code.trim().toUpperCase();
+	if (code.length > 20 || !CODE_FORMAT.test(code))
+		throw new StockError(
+			400,
+			"Code must be 1 to 20 letters, numbers or single hyphens, without a hyphen at the start or end",
+		);
 	try {
 		return await db.transaction(async (tx) => {
 			const [loc] = await tx
@@ -271,21 +267,10 @@ export async function createArticle(input: {
 				.from(locations)
 				.where(eq(locations.id, input.locationId));
 			if (!loc) throw new StockError(404, "Location not found");
-			// The article year is the current year in Argentina.
-			const [{ year }] = (await tx.execute(
-				sql`select extract(year from now() at time zone 'America/Argentina/Buenos_Aires')::int as year`,
-			)) as unknown as { year: number }[];
-			// Separate statements: the max must be read after the lock is held.
-			await tx.execute(sql`select pg_advisory_xact_lock(1, ${year})`);
-			const [{ next }] = (await tx.execute(
-				sql`select coalesce(max(number) + 1, 1000)::int as next from articles where year = ${year}`,
-			)) as unknown as { next: number }[];
-			if (next > 9999)
-				throw new StockError(409, `No article numbers left for ${year}`);
 			const [row] = await tx
 				.insert(articles)
 				.values({
-					number: next,
+					code,
 					name: input.name,
 					sizeType: input.sizeType,
 					locationId: input.locationId,
@@ -296,42 +281,42 @@ export async function createArticle(input: {
 			return getItem(tx, row.id);
 		});
 	} catch (e) {
-		if (uniqueViolation(e) === "articles_name_unique")
+		const violated = uniqueViolation(e);
+		if (violated === "articles_name_unique")
 			throw new StockError(409, `Article name already exists: ${input.name}`);
+		if (violated === "articles_code_unique")
+			throw new StockError(409, `Article code already exists: ${code}`);
 		throw e;
 	}
 }
 
-export async function listArticles() {
-	const rows = await selectItems(db).orderBy(
-		desc(articles.year),
-		desc(articles.number),
-	);
+const unknownSize = (input: string) =>
+	new StockError(400, `Unknown size: ${input}`);
+
+// Articles with units in the size or in any of its equivalents.
+export function sizeFilter(input: string): SQL {
+	const size = findSize(input);
+	if (!size) throw unknownSize(input);
+	return sql`exists (select 1 from ${variants} where ${variants.articleId} = ${articles.id} and ${variants.quantity} > 0 and ${inArray(variants.size, [size.name, ...size.equivalents])})`;
+}
+
+export async function listArticles(only?: SQL) {
+	const rows = await selectItems(db)
+		.where(only)
+		.orderBy(desc(articles.createdAt), asc(articles.code));
 	return rows.map(toItem);
 }
 
-export async function searchArticles(q: string) {
-	// Full code: 1247-26.
-	const code = q.match(/^(\d{4})-(\d{2})$/);
-	if (code) {
-		const rows = await selectItems(db).where(
-			and(
-				eq(articles.number, Number(code[1])),
-				sql`${articles.year} % 100 = ${Number(code[2])}`,
-			),
-		);
-		return rows.map(toItem);
-	}
+export async function searchArticles(q: string, only?: SQL) {
+	// starts_with and strpos take the text literally: no LIKE metacharacters.
+	const byCode = await selectItems(db)
+		.where(and(sql`starts_with(${articles.code}, ${q.toUpperCase()})`, only))
+		.orderBy(asc(articles.code));
 	const byName = await selectItems(db)
-		.where(sql`strpos(lower(${articles.name}), lower(${q})) > 0`)
+		.where(and(sql`strpos(lower(${articles.name}), lower(${q})) > 0`, only))
 		.orderBy(asc(articles.name));
-	if (!/^\d{4}$/.test(q)) return byName.map(toItem);
-	// 4 digits: number matches first (newest year first), then names.
-	const byNumber = await selectItems(db)
-		.where(eq(articles.number, Number(q)))
-		.orderBy(desc(articles.year));
-	const seen = new Set(byNumber.map((r) => r.id));
-	return [...byNumber, ...byName.filter((r) => !seen.has(r.id))].map(toItem);
+	const seen = new Set(byCode.map((r) => r.id));
+	return [...byCode, ...byName.filter((r) => !seen.has(r.id))].map(toItem);
 }
 
 export async function getArticle(id: string) {
@@ -339,14 +324,13 @@ export async function getArticle(id: string) {
 	const rows = await db
 		.select({
 			id: variants.id,
-			size: sizes.name,
+			size: variants.size,
 			color: colors.name,
 			description: variants.description,
 			quantity: variants.quantity,
 			photo: colorPhotos.photo,
 		})
 		.from(variants)
-		.innerJoin(sizes, eq(variants.sizeId, sizes.id))
 		.innerJoin(colors, eq(variants.colorId, colors.id))
 		.leftJoin(
 			colorPhotos,
@@ -357,7 +341,7 @@ export async function getArticle(id: string) {
 			),
 		)
 		.where(eq(variants.articleId, id))
-		.orderBy(asc(sizes.name), asc(colors.name), asc(variants.description));
+		.orderBy(asc(variants.size), asc(colors.name), asc(variants.description));
 	const photos = await db
 		.select({
 			id: colorPhotos.id,
@@ -375,7 +359,10 @@ export async function getArticle(id: string) {
 	});
 	return {
 		...item,
-		variants: rows.map(withUrl),
+		variants: rows.map((v) => ({
+			...withUrl(v),
+			sizeEquivalents: findSize(v.size)?.equivalents ?? [],
+		})),
 		colorPhotos: photos.map(withUrl),
 	};
 }
@@ -393,7 +380,7 @@ export async function addEntry(id: string, quantity: number) {
 export async function classify(
 	id: string,
 	input: {
-		sizeId: string;
+		size: string;
 		colorId: string;
 		description: string;
 		quantity: number;
@@ -405,11 +392,8 @@ export async function classify(
 			.from(articles)
 			.where(eq(articles.id, id));
 		if (!article) throw new StockError(404, "Article not found");
-		const [size] = await tx
-			.select()
-			.from(sizes)
-			.where(eq(sizes.id, input.sizeId));
-		if (!size) throw new StockError(404, "Size not found");
+		const size = findSize(input.size);
+		if (!size) throw unknownSize(input.size);
 		const [color] = await tx
 			.select({ id: colors.id })
 			.from(colors)
@@ -441,9 +425,9 @@ export async function classify(
 			throw new StockError(409, `Not enough unsorted units: ${left} left`);
 		}
 		await tx.execute(sql`
-			insert into variants (article_id, size_id, color_id, description, size_type, quantity)
-			values (${id}, ${size.id}, ${color.id}, ${input.description}, ${size.type}, ${input.quantity})
-			on conflict (article_id, size_id, color_id, lower(trim(description)))
+			insert into variants (article_id, size, color_id, description, size_type, quantity)
+			values (${id}, ${size.name}, ${color.id}, ${input.description}, ${size.type}, ${input.quantity})
+			on conflict (article_id, size, color_id, lower(trim(description)))
 			do update set quantity = variants.quantity + excluded.quantity
 		`);
 		return getItem(tx, id);

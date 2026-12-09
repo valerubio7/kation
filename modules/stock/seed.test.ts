@@ -31,6 +31,9 @@ test("seed loads the example articles once; a second run adds nothing", async ()
 	const [hibisco] =
 		await sql`select unsorted_quantity from articles where name = 'VESTIDO HIBISCO'`;
 	expect(hibisco.unsorted_quantity).toBe(4);
+	const sizes =
+		await sql`select size from variants where article_id = (select id from articles where name = 'VESTIDO HIBISCO') order by size, description`;
+	expect(sizes.map((r) => r.size)).toEqual(["L", "M", "M"]);
 	const again = await seed();
 	expect(again).toEqual({
 		code: 0,

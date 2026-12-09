@@ -3,20 +3,19 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { auth } from "../../shared/auth/auth";
+import { SIZE_TYPES } from "./sizes";
 import * as s from "./stock";
 
 const INT_MAX = 2147483647;
 const text = z.string().trim().min(1);
 const qty = (min: number) => z.number().int().min(min).max(INT_MAX);
-const sizeType = z.enum(["letters", "numbers", "single"]);
+const sizeType = z.enum(SIZE_TYPES);
 
 const bodies = {
-	size: z.object({
-		name: text.transform((n) => n.toUpperCase()),
-		type: sizeType,
-	}),
 	named: z.object({ name: text }),
 	article: z.object({
+		// Trimmed, uppercased and checked by the service.
+		code: z.string(),
 		name: text,
 		sizeType,
 		locationId: z.uuid(),
@@ -25,7 +24,7 @@ const bodies = {
 	}),
 	entry: z.object({ quantity: qty(1) }),
 	classify: z.object({
-		sizeId: z.uuid(),
+		size: text,
 		colorId: z.uuid(),
 		description: z.string().trim().default(""),
 		quantity: qty(1),
@@ -81,9 +80,6 @@ stockRoutes.use("*", async (c, next) => {
 });
 
 stockRoutes.get("/sizes", async (c) => c.json(await s.listSizes()));
-stockRoutes.post("/sizes", async (c) =>
-	c.json(await s.createSize(await parse(bodies.size, c.req.raw)), 201),
-);
 stockRoutes.get("/colors", async (c) => c.json(await s.listColors()));
 stockRoutes.post("/colors", async (c) =>
 	c.json(await s.createColor((await parse(bodies.named, c.req.raw)).name), 201),
@@ -101,7 +97,11 @@ stockRoutes.post("/articles", async (c) =>
 );
 stockRoutes.get("/articles", async (c) => {
 	const q = (c.req.query("q") ?? "").trim();
-	return c.json(q ? await s.searchArticles(q) : await s.listArticles());
+	const size = c.req.query("size");
+	const only = size ? s.sizeFilter(size) : undefined;
+	return c.json(
+		q ? await s.searchArticles(q, only) : await s.listArticles(only),
+	);
 });
 stockRoutes.get("/articles/:id", async (c) =>
 	c.json(await s.getArticle(id(c.req.param("id"), "Article"))),

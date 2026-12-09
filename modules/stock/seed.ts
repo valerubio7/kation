@@ -10,7 +10,8 @@ if (host) {
 	process.exit(1);
 }
 
-type SizeType = "letters" | "numbers" | "single";
+import type { SizeType } from "./sizes";
+
 type Row = [
 	size: string,
 	color: string,
@@ -18,15 +19,6 @@ type Row = [
 	description?: string,
 ];
 
-const sizes: [string, SizeType][] = [
-	...["XS", "S", "M", "L", "XL", "2XL", "3XL"].map(
-		(n) => [n, "letters"] as [string, SizeType],
-	),
-	...["36", "38", "40", "42", "44", "46"].map(
-		(n) => [n, "numbers"] as [string, SizeType],
-	),
-	["ÚNICO", "single"],
-];
 const colors = [
 	"Negro",
 	"Blanco",
@@ -42,6 +34,7 @@ const colors = [
 ];
 const locations = ["A-1", "A-2", "B-1", "B-2", "B-3", "C-1", "C-2"];
 const articles: {
+	code: string;
 	name: string;
 	sizeType: SizeType;
 	location: string;
@@ -51,6 +44,7 @@ const articles: {
 	rows: Row[];
 }[] = [
 	{
+		code: "VES-001",
 		name: "VESTIDO HIBISCO",
 		sizeType: "letters",
 		location: "B-3",
@@ -63,6 +57,7 @@ const articles: {
 		],
 	},
 	{
+		code: "REM-001",
 		name: "REMERA BÁSICA ALGODÓN",
 		sizeType: "letters",
 		location: "A-1",
@@ -78,6 +73,7 @@ const articles: {
 		],
 	},
 	{
+		code: "JEA-001",
 		name: "JEAN MOM TIRO ALTO",
 		sizeType: "numbers",
 		location: "C-1",
@@ -91,6 +87,7 @@ const articles: {
 		],
 	},
 	{
+		code: "BLU-001",
 		name: "BLUSA LINO MANGA 3/4",
 		sizeType: "letters",
 		location: "A-2",
@@ -104,6 +101,7 @@ const articles: {
 		],
 	},
 	{
+		code: "PAN-001",
 		name: "PAÑUELO SEDA ESTAMPADO",
 		sizeType: "single",
 		location: "B-1",
@@ -116,6 +114,7 @@ const articles: {
 		],
 	},
 	{
+		code: "BUZ-001",
 		name: "BUZO OVERSIZE FRISA",
 		sizeType: "letters",
 		location: "C-2",
@@ -124,6 +123,7 @@ const articles: {
 		rows: [],
 	},
 	{
+		code: "CAL-001",
 		name: "CALZA DEPORTIVA",
 		sizeType: "letters",
 		location: "B-2",
@@ -138,6 +138,7 @@ const articles: {
 		],
 	},
 	{
+		code: "CAM-001",
 		name: "CAMPERA DE JEAN",
 		sizeType: "letters",
 		location: "C-1",
@@ -154,14 +155,17 @@ const articles: {
 const byName = <T extends { name: string }>(rows: T[]) =>
 	new Map(rows.map((r) => [r.name.toLowerCase(), r]));
 
+const idOf = (m: Map<string, { id: string }>, name: string) => {
+	const row = m.get(name.toLowerCase());
+	if (!row) throw new Error(`Missing ${name}`);
+	return row.id;
+};
+
 if ((await s.listArticles()).some((a) => a.name === articles[0].name)) {
 	console.log("Example data already loaded.");
 	process.exit(0);
 }
 
-const haveSizes = byName(await s.listSizes());
-for (const [name, type] of sizes)
-	if (!haveSizes.has(name.toLowerCase())) await s.createSize({ name, type });
 const haveColors = byName(await s.listColors());
 for (const name of colors)
 	if (!haveColors.has(name.toLowerCase())) await s.createColor(name);
@@ -169,17 +173,12 @@ const haveLocations = byName(await s.listLocations());
 for (const name of locations)
 	if (!haveLocations.has(name.toLowerCase())) await s.createLocation(name);
 
-const sizeIds = byName(await s.listSizes());
 const colorIds = byName(await s.listColors());
 const locationIds = byName(await s.listLocations());
-const idOf = (m: Map<string, { id: string }>, name: string) => {
-	const row = m.get(name.toLowerCase());
-	if (!row) throw new Error(`Missing ${name}`);
-	return row.id;
-};
 
 for (const a of articles) {
 	const item = await s.createArticle({
+		code: a.code,
 		name: a.name,
 		sizeType: a.sizeType,
 		locationId: idOf(locationIds, a.location),
@@ -189,7 +188,7 @@ for (const a of articles) {
 	await s.addEntry(item.id, a.entry);
 	for (const [size, color, quantity, description = ""] of a.rows)
 		await s.classify(item.id, {
-			sizeId: idOf(sizeIds, size),
+			size,
 			colorId: idOf(colorIds, color),
 			description,
 			quantity,

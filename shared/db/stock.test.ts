@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import postgres from "postgres";
+import { SIZES } from "../../modules/stock/sizes";
 import { nonLocalHost } from "./local";
 
 const url = process.env.DATABASE_URL;
@@ -13,7 +14,6 @@ const P = "T1TEST";
 async function clean() {
 	await sql`delete from variants where article_id in (select id from articles where trim(name) like ${`${P}%`})`;
 	await sql`delete from articles where trim(name) like ${`${P}%`}`;
-	await sql`delete from sizes where name like ${`${P}%`}`;
 	await sql`delete from colors where name like ${`${P}%`}`;
 	await sql`delete from locations where name like ${`${P}%`}`;
 }
@@ -57,11 +57,6 @@ async function rejected(
 	expect(await count(table, where)).toBe(before);
 }
 
-async function size(name: string, type = "letters") {
-	const [r] =
-		await sql`insert into sizes (name, type) values (${name}, ${type}) returning id`;
-	return r?.id as string;
-}
 async function color(name: string) {
 	const [r] =
 		await sql`insert into colors (name) values (${name}) returning id`;
@@ -79,7 +74,7 @@ async function defaultLocation() {
 	return (r?.id as string) ?? (await location(name));
 }
 async function article(
-	number: number,
+	code: string,
 	name: string,
 	enteredOn: string | null = null,
 	sizeType = "letters",
@@ -87,43 +82,12 @@ async function article(
 ) {
 	const l = locationId ?? (await defaultLocation());
 	const [r] = enteredOn
-		? await sql`insert into articles (number, name, size_type, entered_on, location_id) values (${number}, ${name}, ${sizeType}, ${enteredOn}, ${l}) returning id`
-		: await sql`insert into articles (number, name, size_type, location_id) values (${number}, ${name}, ${sizeType}, ${l}) returning id`;
+		? await sql`insert into articles (code, name, size_type, entered_on, location_id) values (${code}, ${name}, ${sizeType}, ${enteredOn}, ${l}) returning id`
+		: await sql`insert into articles (code, name, size_type, location_id) values (${code}, ${name}, ${sizeType}, ${l}) returning id`;
 	return r?.id as string;
 }
 
 const like = `name like '${P}%'`;
-
-test("sizes: lowercase name rejected", async () => {
-	await rejected(
-		"sizes",
-		CHECK,
-		"sizes_name_uppercase",
-		() => sql`insert into sizes (name, type) values (${`${P}x`}, 'letters')`,
-		like,
-	);
-});
-
-test("sizes: duplicate name rejected", async () => {
-	await size(`${P}A`);
-	await rejected(
-		"sizes",
-		UNIQUE,
-		"sizes_name_unique",
-		() => sql`insert into sizes (name, type) values (${`${P}A`}, 'numbers')`,
-		like,
-	);
-});
-
-test("sizes: bad type rejected", async () => {
-	await rejected(
-		"sizes",
-		CHECK,
-		"sizes_type_check",
-		() => sql`insert into sizes (name, type) values (${`${P}B`}, 'colors')`,
-		like,
-	);
-});
 
 test("colors: duplicates differing only in case rejected", async () => {
 	await color(`${P} Red`);
@@ -147,49 +111,64 @@ test("locations: duplicates differing only in case rejected", async () => {
 	);
 });
 
-test("articles: number below 1000 and above 9999 rejected", async () => {
+test("articles: invalid code rejected", async () => {
 	const l = await defaultLocation();
-	for (const n of [999, 10000]) {
+	for (const c of [
+		"",
+		"A".repeat(21),
+		"-AB",
+		"AB-",
+		"A--B",
+		"A B",
+		"AÑO",
+		"A_B",
+		"ab",
+	]) {
 		await rejected(
 			"articles",
 			CHECK,
-			"articles_number_range",
+			"articles_code_format",
 			() =>
-				sql`insert into articles (number, name, size_type, location_id) values (${n}, ${`${P} n${n}`}, 'letters', ${l})`,
+				sql`insert into articles (code, name, size_type, location_id) values (${c}, ${`${P} c`}, 'letters', ${l})`,
 			like,
 		);
 	}
 });
 
-test("articles: bounds 1000 and 9999 accepted", async () => {
-	await article(1000, `${P} low`, "2001-01-01");
-	await article(9999, `${P} high`, "2001-01-01");
-	expect(await count("articles", like)).toBe(2);
+test("articles: valid codes accepted, 20 characters is the maximum", async () => {
+	await article("1", `${P} one`);
+	await article("A".repeat(20), `${P} max`);
+	await article("VES-001-B", `${P} hyphens`);
+	expect(await count("articles", like)).toBe(3);
 });
 
-test("articles: same number in the same year rejected, other year accepted", async () => {
+test("articles: duplicate code rejected", async () => {
 	const l = await defaultLocation();
-	await article(1234, `${P} a`, "2001-03-01");
+	await article("DUP-1", `${P} a`);
 	await rejected(
 		"articles",
 		UNIQUE,
-		"articles_year_number_unique",
+		"articles_code_unique",
 		() =>
-			sql`insert into articles (number, name, size_type, entered_on, location_id) values (1234, ${`${P} b`}, 'letters', '2001-12-31', ${l})`,
+			sql`insert into articles (code, name, size_type, location_id) values ('DUP-1', ${`${P} b`}, 'letters', ${l})`,
 		like,
 	);
-	await article(1234, `${P} c`, "2002-01-01");
-	expect(await count("articles", like)).toBe(2);
 });
 
-test("articles: year is the year of entered_on", async () => {
-	await article(1235, `${P} y`, "2003-12-31");
-	const [r] = await sql`select year from articles where name = ${`${P} y`}`;
-	expect(r?.year).toBe(2003);
+test("articles: code is required", async () => {
+	const l = await defaultLocation();
+	await rejected(
+		"articles",
+		"23502",
+		"",
+		() =>
+			sql`insert into articles (name, size_type, location_id) values (${`${P} nocode`}, 'letters', ${l})`,
+		like,
+	);
 });
 
 test("articles: entered_on defaults to today in Argentina", async () => {
-	await article(1236, `${P} d`);
+	await article("D1", `${P} d`);
 	const [r] =
 		await sql`select entered_on = (now() at time zone 'America/Argentina/Buenos_Aires')::date as ok, entered_on::text as d from articles where name = ${`${P} d`}`;
 	expect(r?.ok).toBe(true);
@@ -198,14 +177,14 @@ test("articles: entered_on defaults to today in Argentina", async () => {
 
 test("articles: duplicate name differing in case or surrounding spaces rejected", async () => {
 	const l = await defaultLocation();
-	await article(1237, `${P} Dup`, "2001-01-01");
+	await article("DUP1", `${P} Dup`, "2001-01-01");
 	for (const name of [`${P} dup`, `  ${P} DUP  `]) {
 		await rejected(
 			"articles",
 			UNIQUE,
 			"articles_name_unique",
 			() =>
-				sql`insert into articles (number, name, size_type, entered_on, location_id) values (1238, ${name}, 'letters', '2001-01-01', ${l})`,
+				sql`insert into articles (code, name, size_type, entered_on, location_id) values ('DUP2', ${name}, 'letters', '2001-01-01', ${l})`,
 			like.replace("name like", "trim(name) like"),
 		);
 	}
@@ -218,10 +197,10 @@ test("articles: negative unsorted_quantity rejected, default is 0, outlet defaul
 		CHECK,
 		"articles_unsorted_quantity_check",
 		() =>
-			sql`insert into articles (number, name, size_type, unsorted_quantity, location_id) values (1239, ${`${P} neg`}, 'letters', -1, ${l})`,
+			sql`insert into articles (code, name, size_type, unsorted_quantity, location_id) values ('NEG1', ${`${P} neg`}, 'letters', -1, ${l})`,
 		like,
 	);
-	await article(1240, `${P} ok`);
+	await article("OK1", `${P} ok`);
 	const [r] =
 		await sql`select outlet, unsorted_quantity, supplier_code from articles where name = ${`${P} ok`}`;
 	expect(r).toEqual({
@@ -238,7 +217,7 @@ test("articles: bad size_type rejected", async () => {
 		CHECK,
 		"articles_size_type_check",
 		() =>
-			sql`insert into articles (number, name, size_type, location_id) values (1241, ${`${P} st`}, 'other', ${l})`,
+			sql`insert into articles (code, name, size_type, location_id) values ('ST1', ${`${P} st`}, 'other', ${l})`,
 		like,
 	);
 });
@@ -249,14 +228,14 @@ test("articles: missing location rejected", async () => {
 		"23502",
 		"",
 		() =>
-			sql`insert into articles (number, name, size_type) values (1242, ${`${P} noloc`}, 'letters')`,
+			sql`insert into articles (code, name, size_type) values ('NOLOC1', ${`${P} noloc`}, 'letters')`,
 		like,
 	);
 });
 
 test("articles: deleting a location used by an article is rejected", async () => {
 	const l = await location(`${P} Used`);
-	await article(1243, `${P} loc`, "2001-01-01", "letters", l);
+	await article("LOC1", `${P} loc`, "2001-01-01", "letters", l);
 	await rejected(
 		"locations",
 		"23001", // restrict_violation (on delete restrict)
@@ -267,10 +246,10 @@ test("articles: deleting a location used by an article is rejected", async () =>
 });
 
 async function fixtures() {
-	const s = await size(`${P}S`);
-	const n = await size(`${P}42`, "numbers");
+	const s = "S";
+	const n = "42";
 	const c = await color(`${P} Blue`);
-	const a = await article(1300, `${P} Shirt`, "2001-01-01");
+	const a = await article("SHIRT1", `${P} Shirt`, "2001-01-01");
 	return { s, n, c, a };
 }
 
@@ -278,7 +257,7 @@ const vlike = `article_id in (select id from articles where ${like.replace("name
 
 test("variants: valid insert defaults quantity to 0 and description to empty", async () => {
 	const f = await fixtures();
-	await sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
+	await sql`insert into variants (article_id, size, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
 	const [r] =
 		await sql`select quantity, description from variants where article_id = ${f.a}`;
 	expect(r).toEqual({ quantity: 0, description: "" } as never);
@@ -295,14 +274,14 @@ test("variants: has no location column", async () => {
 
 test("variants: duplicate article+size+color+description rejected, ignoring case and surrounding spaces", async () => {
 	const f = await fixtures();
-	await sql`insert into variants (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral')`;
+	await sql`insert into variants (article_id, size, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral')`;
 	for (const d of ["floral", "  FLORAL  "]) {
 		await rejected(
 			"variants",
 			UNIQUE,
 			"variants_article_size_color_description_unique",
 			() =>
-				sql`insert into variants (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', ${d})`,
+				sql`insert into variants (article_id, size, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', ${d})`,
 			vlike,
 		);
 	}
@@ -310,19 +289,19 @@ test("variants: duplicate article+size+color+description rejected, ignoring case
 
 test("variants: same size+color with a different description accepted", async () => {
 	const f = await fixtures();
-	await sql`insert into variants (article_id, size_id, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral'), (${f.a}, ${f.s}, ${f.c}, 'letters', 'Stripes'), (${f.a}, ${f.s}, ${f.c}, 'letters', '')`;
+	await sql`insert into variants (article_id, size, color_id, size_type, description) values (${f.a}, ${f.s}, ${f.c}, 'letters', 'Floral'), (${f.a}, ${f.s}, ${f.c}, 'letters', 'Stripes'), (${f.a}, ${f.s}, ${f.c}, 'letters', '')`;
 	expect(await count("variants", vlike)).toBe(3);
 });
 
 test("variants: same size+color with empty description twice rejected", async () => {
 	const f = await fixtures();
-	await sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
+	await sql`insert into variants (article_id, size, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
 	await rejected(
 		"variants",
 		UNIQUE,
 		"variants_article_size_color_description_unique",
 		() =>
-			sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`,
+			sql`insert into variants (article_id, size, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`,
 		vlike,
 	);
 });
@@ -334,7 +313,7 @@ test("variants: numbers size on a letters article rejected", async () => {
 		FK,
 		"variants_article_size_type_fk",
 		() =>
-			sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.n}, ${f.c}, 'numbers')`,
+			sql`insert into variants (article_id, size, color_id, size_type) values (${f.a}, ${f.n}, ${f.c}, 'numbers')`,
 		vlike,
 	);
 });
@@ -346,21 +325,14 @@ test("variants: negative quantity rejected", async () => {
 		CHECK,
 		"variants_quantity_check",
 		() =>
-			sql`insert into variants (article_id, size_id, color_id, size_type, quantity) values (${f.a}, ${f.s}, ${f.c}, 'letters', -1)`,
+			sql`insert into variants (article_id, size, color_id, size_type, quantity) values (${f.a}, ${f.s}, ${f.c}, 'letters', -1)`,
 		vlike,
 	);
 });
 
-test("variants: deleting a size, color or article in use is rejected", async () => {
+test("variants: deleting a color or article in use is rejected", async () => {
 	const f = await fixtures();
-	await sql`insert into variants (article_id, size_id, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
-	await rejected(
-		"sizes",
-		FK,
-		"variants_size_type_fk",
-		() => sql`delete from sizes where id = ${f.s}`,
-		like,
-	);
+	await sql`insert into variants (article_id, size, color_id, size_type) values (${f.a}, ${f.s}, ${f.c}, 'letters')`;
 	await rejected(
 		"colors",
 		FK,
@@ -375,4 +347,53 @@ test("variants: deleting a size, color or article in use is rejected", async () 
 		() => sql`delete from articles where id = ${f.a}`,
 		like,
 	);
+});
+
+test("articles: numbered and asian size types accepted, unknown still rejected", async () => {
+	const l = await location(`${P} fmt`);
+	for (const [i, t] of ["numbered", "asian"].entries())
+		await sql`insert into articles (code, name, size_type, location_id) values (${`FMT${i}`}, ${`${P} fmt ${t}`}, ${t}, ${l})`;
+	await rejected(
+		"articles",
+		CHECK,
+		"articles_size_type_check",
+		() =>
+			sql`insert into articles (code, name, size_type, location_id) values ('FMT9', ${`${P} fmt x`}, 'other', ${l})`,
+		`name like '${P}%'`,
+	);
+	await sql`delete from articles where name like ${`${P} fmt%`}`;
+});
+
+test("variants: a size that does not exist is rejected", async () => {
+	const f = await fixtures();
+	for (const bad of ["XXL", "m", "39", "unico", ""])
+		await rejected(
+			"variants",
+			CHECK,
+			"variants_size_check",
+			() =>
+				sql`insert into variants (article_id, size, color_id, size_type) values (${f.a}, ${bad}, ${f.c}, 'letters')`,
+			vlike,
+		);
+});
+
+test("variants: a size of another format than size_type is rejected", async () => {
+	const f = await fixtures();
+	await rejected(
+		"variants",
+		CHECK,
+		"variants_size_check",
+		() =>
+			sql`insert into variants (article_id, size, color_id, size_type) values (${f.a}, '42', ${f.c}, 'letters')`,
+		vlike,
+	);
+});
+
+test("variants: every fixed size is accepted with its own format", async () => {
+	const c = await color(`${P} All`);
+	for (const [i, s] of SIZES.entries()) {
+		const a = await article(`ALL${i}`, `${P} all ${i}`, null, s.type);
+		await sql`insert into variants (article_id, size, color_id, size_type) values (${a}, ${s.name}, ${c}, ${s.type})`;
+	}
+	expect(await count("variants", vlike)).toBe(SIZES.length);
 });
