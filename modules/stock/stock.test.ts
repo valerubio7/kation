@@ -218,6 +218,7 @@ test("articles: consecutive numbers with code NNNN-YY, shape and defaults", asyn
 		location: `${P} Deposito`,
 		sizeType: "letters",
 		unsortedQuantity: 0,
+		photo: null,
 	});
 	expect(a.body.enteredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 	const b = await call("POST", "/articles", {
@@ -340,6 +341,7 @@ test("search by 4 digits returns one per year, newest first; by name is contains
 		location: `${P} Deposito`,
 		sizeType: "letters",
 		unsortedQuantity: 0,
+		photo: null,
 	});
 	const byName = await call(
 		"GET",
@@ -428,10 +430,34 @@ test("article detail lists stock sorted by size, color, description; unknown ids
 	expect(r.status).toBe(200);
 	expect(r.body.unsortedQuantity).toBe(6);
 	expect(r.body.stock.map(({ id: _i, ...x }: Any) => x)).toEqual([
-		{ size: `${P}-M`, color: `${P} Azul`, description: "a", quantity: 1 },
-		{ size: `${P}-M`, color: `${P} Azul`, description: "b", quantity: 1 },
-		{ size: `${P}-M`, color: `${P} Rosa`, description: "lisa", quantity: 1 },
-		{ size: `${P}-S`, color: `${P} Rosa`, description: "", quantity: 1 },
+		{
+			size: `${P}-M`,
+			color: `${P} Azul`,
+			description: "a",
+			quantity: 1,
+			photo: null,
+		},
+		{
+			size: `${P}-M`,
+			color: `${P} Azul`,
+			description: "b",
+			quantity: 1,
+			photo: null,
+		},
+		{
+			size: `${P}-M`,
+			color: `${P} Rosa`,
+			description: "lisa",
+			quantity: 1,
+			photo: null,
+		},
+		{
+			size: `${P}-S`,
+			color: `${P} Rosa`,
+			description: "",
+			quantity: 1,
+			photo: null,
+		},
 	]);
 	const missing = { status: 404, body: { error: "Article not found" } };
 	expect(await call("GET", `/articles/${crypto.randomUUID()}`)).toEqual(

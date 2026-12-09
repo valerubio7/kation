@@ -143,6 +143,8 @@ export const articles = pgTable(
 		outlet: boolean().notNull().default(false),
 		sizeType: text("size_type").notNull(),
 		unsortedQuantity: integer("unsorted_quantity").notNull().default(0),
+		// File name inside the uploads folder.
+		photo: text(),
 		locationId: uuid("location_id")
 			.notNull()
 			.references(() => locations.id, { onDelete: "restrict" }),
@@ -195,5 +197,30 @@ export const stock = pgTable(
 			columns: [t.articleId, t.sizeType],
 			foreignColumns: [articles.id, articles.sizeType],
 		}),
+	],
+);
+
+// One photo per article + color + description, shared by every size.
+export const colorPhotos = pgTable(
+	"color_photos",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		articleId: uuid("article_id")
+			.notNull()
+			.references(() => articles.id, { onDelete: "cascade" }),
+		colorId: uuid("color_id")
+			.notNull()
+			.references(() => colors.id, { onDelete: "restrict" }),
+		description: text().notNull().default(""),
+		photo: text().notNull(),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [
+		// Same rule as stock: case and extra spaces do not make a new one.
+		uniqueIndex("color_photos_article_color_description_unique").on(
+			t.articleId,
+			t.colorId,
+			sql`lower(trim(${t.description}))`,
+		),
 	],
 );

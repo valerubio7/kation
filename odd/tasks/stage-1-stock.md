@@ -25,16 +25,19 @@ Cada spec cita la decisión del Log que la origina.
 - S16 Solo se vende lo que está en stock con talle y color; lo sin clasificar nunca se ofrece (L14).
 - S17 Las pantallas funcionan en celular y en computadora (L15).
 
-Fuera de esta etapa: fotos (dependen del hosting), reservas (etapa 2), etiquetas.
+- S18 Fotos: el artículo tiene una foto opcional, y cada color + descripción del artículo tiene una foto opcional compartida por todos sus talles; los archivos se guardan en una carpeta del servidor (L33).
+
+Fuera de esta etapa: reservas (etapa 2), etiquetas.
 
 ## Tasks
 
-| ID  | Specs           | Qué                                                                                                                          | Ruta   | Commit           |
-| --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- |
-| T1  | S1, S3-S8, S10  | Tablas: catálogos de talles, colores y ubicaciones; artículos; stock; con sus reglas en la base                              | worker | 44157c9, c8d474b |
-| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas | worker | ab4da8a          |
-| T3  | S17             | Pantallas: se diseñan y construyen de a una, cada una aprobada antes de programarla (L27)                                    | inline | 86bcc32          |
-| T4  | S2, S9-S15, S17 | Descartada (L27): se reemplaza por T3, pantalla por pantalla                                                                 | —      | —                |
+| ID  | Specs           | Qué                                                                                                                                                | Ruta   | Commit           |
+| --- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- |
+| T1  | S1, S3-S8, S10  | Tablas: catálogos de talles, colores y ubicaciones; artículos; stock; con sus reglas en la base                                                    | worker | 44157c9, c8d474b |
+| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas                       | worker | ab4da8a          |
+| T3  | S17             | Pantallas: se diseñan y construyen de a una, cada una aprobada antes de programarla (L27)                                                          | inline | 86bcc32          |
+| T4  | S2, S9-S15, S17 | Descartada (L27): se reemplaza por T3, pantalla por pantalla                                                                                       | —      | —                |
+| T5  | S18             | Fotos en el servidor: carpeta `uploads/`, foto del artículo y foto por color + descripción, validación, servir solo con sesión, reemplazar y sacar | worker | —                |
 
 ## Log
 
@@ -70,3 +73,6 @@ Fuera de esta etapa: fotos (dependen del hosting), reservas (etapa 2), etiquetas
 - L30 Login programado (sin commit): rutas `/sign-in` y `/` con TanStack Router; botón con Better Auth (`errorCallbackURL` → `?error=signup_disabled` muestra "Sin acceso"); tema guardado aplicado antes de pintar; `/` es provisorio (logo, "Entraste como …", "Salir") hasta diseñar la próxima pantalla. Botón desactivado con el estilo aprobado (fondo hundido, texto gris). `bun run check` y `bun run build` pasan; `bun test` 69 pass. Falta la prueba de la usuaria en el navegador.
 - L31 "bien podemos commitear?": login probado por la usuaria ("bien"). Commits: d6ee33a (API: tipo de talle del artículo y lista sin búsqueda), 86bcc32 (app web con sistema visual y login). `design/` queda sin commitear hasta que la usuaria decida si va al repo.
 - L32 `design/`: "Nada" → la carpeta queda fuera del repo (`.gitignore`, f76ebaf). Revisión automática de T2 y del login ("Sí, correla ahora"): aprobada, lineage `review-7a30b10075b000f1`. Observaciones no bloqueantes: textos sin largo máximo (R1-001); el servidor de archivos de la app no distingue carpetas ni nombres codificados (R3-static-dir-path) y falla en silencio si `WEB_DIST` es relativo con `./` (R4-static-dist-prefix); las pruebas de la app dependen del orden en que se cargan los archivos (R3-web-dist-module-cache).
+- L33 Fotos: "algo que nos quedo pendiente es que cada articulo y variante tiene su foto". Decisiones: foto de variante "Por color (recomendado)" (una por color + descripción del artículo, compartida por todos los talles); "Una (recomendado)" por artículo y por color; "Opcional (recomendado)"; se guardan en "Carpeta en el servidor". Reemplaza "Fotos quedan para después" de L15.
+- L34 Plan técnico de fotos aceptado ("dale"): carpeta `uploads/` configurable y fuera de git; foto en el artículo y tabla artículo + color + descripción → foto; nombre de archivo al azar; solo JPG, PNG o WebP hasta 10 MB, validando el contenido; el navegador achica antes de subir (~1600 px); solo con sesión; reemplazar o sacar borra el archivo viejo. Por ahora solo servidor y pruebas.
+- L35 T5 hecho, sin commit (pendiente de "seguí"): `articles.photo` y tabla `color_photos`; rutas para subir, reemplazar, sacar y ver fotos (solo con sesión); tipo validado por el contenido del archivo; límite de 10 MB aplicado antes de leer el pedido. `bun test`: 74 pass. `bun run db:reset` vació la base local (usuarios y artículos de ejemplo).

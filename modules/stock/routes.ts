@@ -1,4 +1,6 @@
+import { join } from "node:path";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { auth } from "../../shared/auth/auth";
 import * as s from "./stock";
@@ -124,4 +126,72 @@ stockRoutes.patch("/articles/:id/location", async (c) => {
 	const articleId = id(c.req.param("id"), "Article");
 	const { locationId } = await parse(bodies.location, c.req.raw);
 	return c.json(await s.moveArticle(articleId, locationId));
+});
+
+// Photos
+
+// The one place a multipart body is read; the service checks size and type.
+// Reject oversized uploads before reading them into memory; the margin covers multipart overhead.
+const photoLimit = bodyLimit({
+	maxSize: 10 * 1024 * 1024 + 64 * 1024,
+	onError: (c) => c.json({ error: "Photo is larger than 10 MB" }, 413),
+});
+
+async function photoForm(req: Request) {
+	const form = await req.formData().catch(() => {
+		throw new s.StockError(400, "Invalid form body");
+	});
+	const photo = form.get("photo");
+	if (!(photo instanceof File)) throw new s.StockError(400, "photo: Required");
+	return { form, bytes: new Uint8Array(await photo.arrayBuffer()) };
+}
+
+stockRoutes.put("/articles/:id/photo", photoLimit, async (c) => {
+	const articleId = id(c.req.param("id"), "Article");
+	const { bytes } = await photoForm(c.req.raw);
+	return c.json(await s.setArticlePhoto(articleId, bytes));
+});
+stockRoutes.delete("/articles/:id/photo", async (c) =>
+	c.json(await s.removeArticlePhoto(id(c.req.param("id"), "Article"))),
+);
+stockRoutes.put("/articles/:id/color-photos", photoLimit, async (c) => {
+	const articleId = id(c.req.param("id"), "Article");
+	const { form, bytes } = await photoForm(c.req.raw);
+	const r = z
+		.object({
+			colorId: z.uuid(),
+			description: z.string().trim().default(""),
+		})
+		.safeParse({
+			colorId: form.get("colorId"),
+			description: form.get("description") ?? undefined,
+		});
+	if (!r.success) {
+		const i = r.error.issues[0];
+		throw new s.StockError(400, `${i.path.join(".")}: ${i.message}`);
+	}
+	return c.json(
+		await s.setColorPhoto(articleId, r.data.colorId, r.data.description, bytes),
+	);
+});
+stockRoutes.delete("/articles/:id/color-photos/:photoId", async (c) =>
+	c.json(
+		await s.removeColorPhoto(
+			id(c.req.param("id"), "Article"),
+			id(c.req.param("photoId"), "Photo"),
+		),
+	),
+);
+stockRoutes.get("/photos/:file", async (c) => {
+	const name = c.req.param("file");
+	if (!s.PHOTO_NAME.test(name)) throw new s.StockError(404, "Photo not found");
+	const file = Bun.file(join(s.uploadsDir(), name));
+	if (!(await file.exists())) throw new s.StockError(404, "Photo not found");
+	const ext = name.split(".")[1] as keyof typeof s.PHOTO_TYPES;
+	return new Response(file, {
+		headers: {
+			"content-type": s.PHOTO_TYPES[ext],
+			"cache-control": "private, max-age=31536000, immutable",
+		},
+	});
 });

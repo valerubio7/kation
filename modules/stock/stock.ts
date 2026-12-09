@@ -1,7 +1,10 @@
+import { mkdir, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../shared/db/client";
 import {
 	articles,
+	colorPhotos,
 	colors,
 	locations,
 	sizes,
@@ -12,7 +15,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export class StockError extends Error {
 	constructor(
-		readonly status: 400 | 404 | 409,
+		readonly status: 400 | 404 | 409 | 413,
 		message: string,
 	) {
 		super(message);
@@ -74,6 +77,137 @@ export async function createLocation(name: string) {
 	return row;
 }
 
+// Photos
+
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+export const PHOTO_NAME = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
+export const PHOTO_TYPES = {
+	jpg: "image/jpeg",
+	png: "image/png",
+	webp: "image/webp",
+};
+
+// Read on every call so tests and deployments can set it after import.
+export const uploadsDir = () =>
+	resolve(process.env.UPLOADS_DIR ?? join(import.meta.dir, "../../uploads"));
+
+const photoUrl = (file: string | null) => file && `/api/stock/photos/${file}`;
+
+// The type comes from the file's first bytes, never from its name.
+function detectExt(b: Uint8Array): keyof typeof PHOTO_TYPES | undefined {
+	const at = (i: number, ...bytes: number[]) =>
+		bytes.every((x, k) => b[i + k] === x);
+	if (at(0, 0xff, 0xd8, 0xff)) return "jpg";
+	if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "png";
+	if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50))
+		return "webp";
+}
+
+const removeFile = (name: string) =>
+	rm(join(uploadsDir(), name), { force: true });
+
+// Writes the new file, then runs the DB change; the new file is removed if it
+// fails, the replaced one once it has succeeded. `change` returns the old file.
+async function withNewPhoto(
+	bytes: Uint8Array,
+	change: (file: string, tx: Tx) => Promise<string | null | undefined>,
+) {
+	if (bytes.length > MAX_PHOTO_BYTES)
+		throw new StockError(413, "Photo is larger than 10 MB");
+	const ext = detectExt(bytes);
+	if (!ext) throw new StockError(400, "Photo must be a JPG, PNG or WebP image");
+	const file = `${crypto.randomUUID()}.${ext}`;
+	await mkdir(uploadsDir(), { recursive: true });
+	await Bun.write(join(uploadsDir(), file), bytes);
+	let old: string | null | undefined;
+	try {
+		old = await db.transaction((tx: Tx) => change(file, tx));
+	} catch (e) {
+		await removeFile(file);
+		throw e;
+	}
+	if (old) await removeFile(old);
+}
+
+export async function setArticlePhoto(id: string, bytes: Uint8Array) {
+	await withNewPhoto(bytes, async (file, tx) => {
+		const [row] = await tx
+			.select({ photo: articles.photo })
+			.from(articles)
+			.where(eq(articles.id, id))
+			.for("update");
+		if (!row) throw new StockError(404, "Article not found");
+		await tx.update(articles).set({ photo: file }).where(eq(articles.id, id));
+		return row.photo;
+	});
+	return getItem(db, id);
+}
+
+export async function removeArticlePhoto(id: string) {
+	const old = await db.transaction(async (tx: Tx) => {
+		const [row] = await tx
+			.select({ photo: articles.photo })
+			.from(articles)
+			.where(eq(articles.id, id))
+			.for("update");
+		if (!row) throw new StockError(404, "Article not found");
+		await tx.update(articles).set({ photo: null }).where(eq(articles.id, id));
+		return row.photo;
+	});
+	if (old) await removeFile(old);
+	return getItem(db, id);
+}
+
+export async function setColorPhoto(
+	id: string,
+	colorId: string,
+	description: string,
+	bytes: Uint8Array,
+) {
+	await withNewPhoto(bytes, async (file, tx) => {
+		const [article] = await tx
+			.select({ id: articles.id })
+			.from(articles)
+			.where(eq(articles.id, id))
+			.for("update");
+		if (!article) throw new StockError(404, "Article not found");
+		const [color] = await tx
+			.select({ id: colors.id })
+			.from(colors)
+			.where(eq(colors.id, colorId));
+		if (!color) throw new StockError(404, "Color not found");
+		// The article lock above serializes this read with the upsert.
+		const [old] = await tx
+			.select({ photo: colorPhotos.photo })
+			.from(colorPhotos)
+			.where(
+				and(
+					eq(colorPhotos.articleId, id),
+					eq(colorPhotos.colorId, colorId),
+					sql`lower(trim(${colorPhotos.description})) = lower(trim(${description}))`,
+				),
+			);
+		await tx.execute(sql`
+			insert into color_photos (article_id, color_id, description, photo)
+			values (${id}, ${colorId}, ${description}, ${file})
+			on conflict (article_id, color_id, lower(trim(description)))
+			do update set photo = excluded.photo
+		`);
+		return old?.photo;
+	});
+	return getArticle(id);
+}
+
+export async function removeColorPhoto(id: string, photoId: string) {
+	const [row] = await db
+		.delete(colorPhotos)
+		.where(and(eq(colorPhotos.id, photoId), eq(colorPhotos.articleId, id)))
+		.returning({ photo: colorPhotos.photo });
+	if (!row) throw new StockError(404, "Photo not found");
+	await removeFile(row.photo);
+	return getArticle(id);
+}
+
 // Articles
 
 const itemColumns = {
@@ -87,14 +221,15 @@ const itemColumns = {
 	location: locations.name,
 	sizeType: articles.sizeType,
 	unsortedQuantity: articles.unsortedQuantity,
+	photo: articles.photo,
 };
 
 function toItem(r: { number: number; year: number; [k: string]: unknown }) {
-	const { number, year, ...rest } = r;
+	const { number, year, photo, ...rest } = r;
 	const code = `${number}-${String(year % 100).padStart(2, "0")}`;
 	// Keep `code` right after `id`.
 	const { id, ...others } = rest;
-	return { id, code, ...others } as {
+	return { id, code, ...others, photo: photoUrl(photo as string | null) } as {
 		id: string;
 		code: string;
 		name: string;
@@ -104,6 +239,7 @@ function toItem(r: { number: number; year: number; [k: string]: unknown }) {
 		location: string;
 		sizeType: string;
 		unsortedQuantity: number;
+		photo: string | null;
 	};
 }
 
@@ -207,13 +343,41 @@ export async function getArticle(id: string) {
 			color: colors.name,
 			description: stock.description,
 			quantity: stock.quantity,
+			photo: colorPhotos.photo,
 		})
 		.from(stock)
 		.innerJoin(sizes, eq(stock.sizeId, sizes.id))
 		.innerJoin(colors, eq(stock.colorId, colors.id))
+		.leftJoin(
+			colorPhotos,
+			and(
+				eq(colorPhotos.articleId, stock.articleId),
+				eq(colorPhotos.colorId, stock.colorId),
+				sql`lower(trim(${colorPhotos.description})) = lower(trim(${stock.description}))`,
+			),
+		)
 		.where(eq(stock.articleId, id))
 		.orderBy(asc(sizes.name), asc(colors.name), asc(stock.description));
-	return { ...item, stock: rows };
+	const photos = await db
+		.select({
+			id: colorPhotos.id,
+			color: colors.name,
+			description: colorPhotos.description,
+			photo: colorPhotos.photo,
+		})
+		.from(colorPhotos)
+		.innerJoin(colors, eq(colorPhotos.colorId, colors.id))
+		.where(eq(colorPhotos.articleId, id))
+		.orderBy(asc(colors.name), asc(colorPhotos.description));
+	const withUrl = <T extends { photo: string | null }>(r: T) => ({
+		...r,
+		photo: photoUrl(r.photo),
+	});
+	return {
+		...item,
+		stock: rows.map(withUrl),
+		colorPhotos: photos.map(withUrl),
+	};
 }
 
 export async function addEntry(id: string, quantity: number) {
