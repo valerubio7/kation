@@ -10,7 +10,7 @@ Cada spec cita la decisión del Log que la origina.
 - S1 Artículo: código cargado a mano al crearlo, "puede ser cualquier cifra, obvio algo razonable. y puede incluir letras, guiones, numeros": letras A-Z, números y guiones, de 1 a 20 caracteres, guardado en mayúsculas, sin empezar ni terminar en guion ni dos guiones seguidos; único sin importar mayúsculas; "nunca cambia y no se repite" (no se puede editar) (L46). Reemplaza el código de 4 cifras + año (L8-L10).
 - S2 Sin búsqueda se ven todos los artículos, del más nuevo al más viejo (L26). Con búsqueda: primero los artículos cuyo código empieza con lo buscado, después los que lo tienen en el nombre, sin importar mayúsculas (L46).
 - S3 Nombre del artículo: "el nombre no puede repetirse" (L5).
-- S4 Datos del artículo: "outlet si/no, el codigo del proveedor, fecha de ingreso"; la fecha de ingreso "la pone el sistema" (L6, L7). Sin categorías: "ya no ira con categoria ni nada de eso" (L2).
+- S4 Datos del artículo: código, nombre, formato de talle, ubicación y fecha de ingreso (la pone el sistema, L7). Sin categorías (L2). Sin código del proveedor: "el campo codigo de proveedor lo vas a borrar del codigo" (L76). Sin dato "outlet" del artículo (L76).
 - S5 Variante = artículo + talle + color + descripción opcional, con su cantidad (stock), sin código propio (L38): "la variante no tiene codigo propio, solo el articulo" (L6); "me gustaria mas stock q variante" (L17). No se repite talle + color + descripción en un artículo, sin distinguir mayúsculas ni espacios de más (L4, L17).
 - S6 Talles fijos en el código: letras XS, S, M, L, XL, 2XL, 3XL; números 34-46 (pares); numerados 1-6; asiático 85-110 (de 5 en 5); y ÚNICO. Nadie agrega talles. Un artículo usa un solo formato (letras, números, numerados, asiático o único) (L4, L51, L54).
 - S6b Equivalencias fijas en el código, una fila por talle equivalente: XS·34·85, S·36·1·90, M·38·2·95, L·40·3·100, XL·42·4·105, 2XL·44·5·110, 3XL·46·6. Se usan para filtrar la lista por talle (incluye equivalentes) y para mostrar el equivalente al clasificar (L49, L54).
@@ -19,14 +19,15 @@ Cada spec cita la decisión del Log que la origina.
 - S9 Los catálogos de colores y ubicaciones los carga cualquier usuario desde Kation (los talles son fijos, S6): "los catalogos se pueden crear desde cualquier usuario no por terminal" (L13).
 - S10 Sin clasificar: cada artículo tiene una cantidad "sin clasificar" que no se vende; el ingreso de mercadería la aumenta (L14, L15).
 - S11 Artículo nuevo: si llega algo que nunca se cargó, se crea en ese momento y recibe su código (L15: "dale").
-- S12 Clasificar: pasa la cantidad indicada (1 o más, L19) de sin clasificar a su variante (talle + color + descripción); las cargas suman, nunca reemplazan (L14, L15: "dale").
+- S12 Clasificar: pasa la cantidad indicada (1 o más, L19) de sin clasificar a una variante (talle + color + descripción) o al outlet; las cargas suman, nunca reemplazan (L14, L15, L79).
 - S13 No se puede clasificar más de lo que hay sin clasificar (L15: "dale").
 - S14 Faltantes: lo que queda sin clasificar se ve en el artículo (L15: "dale").
 - S19 Stock del artículo = suma del stock de sus variantes (solo lo clasificado; lo sin clasificar no se suma): "la columna tiene q mostrar el la suma lo clasificado por ahora" (L58). La lista de artículos no lo muestra (L59). Reemplaza la versión anterior de S19, escrita por otra sesión, que sumaba lo sin clasificar.
-- S15 Corregir el stock de una variante con lo contado (L15: "dale"). Cambiar la ubicación de un artículo (L15, L17).
-- S16 Solo se vende lo que está en stock con talle y color; lo sin clasificar nunca se ofrece (L14).
+- S15 Corregir el stock de una variante o del outlet con lo contado (L15, L79). Cambiar la ubicación de un artículo (L15, L17).
+- S16 Solo se vende lo que está en stock (variantes con talle y color, y el outlet); lo sin clasificar nunca se ofrece (L14, L79).
 - S17 Las pantallas funcionan en celular y en computadora (L15).
 
+- S20 Outlet: cada artículo tiene una cantidad de outlet, sin talle, sin color y sin descripción ("tampoco hace falta descripcion. solo cantidad"). Se carga al clasificar desde sin clasificar, y también se puede pasar desde una variante normal ("si se puede pasar de variante normal al outlet"). No se muestra en la lista de artículos (L77-L79).
 - S18 Fotos: el artículo tiene una foto opcional, y cada color + descripción del artículo tiene una foto opcional compartida por todos sus talles; los archivos se guardan en una carpeta del servidor (L33).
 
 Fuera de esta etapa: reservas (etapa 2), etiquetas.
@@ -119,3 +120,11 @@ Fuera de esta etapa: reservas (etapa 2), etiquetas.
 - L71 "y en el modo lista no deberia ser igual?": la fila de la lista se eleva igual que la tarjeta de la grilla (sube, sombra, fondo más claro). Sin commit.
 - L72 "se puede mejorar el boton de nuevo articulo?": propuesta `design/articulos/08-boton-nuevo.html` con 0 Hoy, 1 Píldora con ícono destacado, 2 Botón flotante, 3 Tarjeta para agregar, 4 Texto con ícono. Pendiente de elección.
 - L73 Botón "Nuevo artículo": "lo dejamos como esta mejor" (la 08 queda como alternativa). "commitea": 90fa4da (muestra de color, colores en la lista, stock solo clasificado) y f7f76d2 (lista de artículos con grilla y lista, buscador Línea mínima, Enter abre, efecto de elevación).
+- L74 Próxima pantalla: Nuevo artículo. "quiero q tenga animacion bonita y fluida al abrirlo". Se proponen versiones con la animación funcionando.
+- L75 Propuestas `design/articulos-nuevo/`: `01-panel-lateral.html` (panel que entra desde la derecha), `02-desde-el-boton.html` (crece desde el botón hasta una tarjeta centrada), `03-pantalla-completa.html` (la lista se aleja y el formulario sube). Movimiento propuesto: 220-320 ms, curva suave; con "reducir movimiento", solo un fundido. Pendiente de elección.
+- L76 Nuevo artículo: "el campo codigo de proveedor lo vas a borrar del codigo" (se elimina el código del proveedor en todo el sistema). "me gusta el 2" (crece desde el botón). "lo de saber si es outlet o no, no se determina al agregar nuevo articulo sino que al clasificarlo" (outlet deja de ser dato del artículo). "el deseign del formulario no me gusta nada como organizaste, muy feo".
+- L77 Outlet: "es cada variante pero el outlet y no se le asigna talle" (la variante outlet no tiene talle). Lista: la etiqueta OUTLET "No se muestra". Del formulario no gustaron: "Las opciones de talle", "El orden y la distribución", "El estilo de los campos".
+- L78 Outlet: "tampoco lleva color el outlet. en el outlet no importa saber eso para venderlo" (la prenda outlet no tiene talle ni color).
+- L79 Outlet: "tampoco hace falta descripcion. solo cantidad"; "si se puede pasar de variante normal al outlet". Diseño: cantidad de outlet por artículo, como "sin clasificar". Formulario de Nuevo artículo: "dale" a la propuesta (estilo Línea mínima, formato de talle en una línea, una columna Código → Nombre → Formato de talle → Ubicación, foto arriba, Cancelar y Crear artículo), dentro de la versión 2 (crece desde el botón); se arman variaciones.
+- L80 Hecho sin commit: sin código del proveedor ni dato outlet del artículo; `outlet_quantity` por artículo; clasificar al outlet, pasar de una variante al outlet y corregir el outlet; la lista ya no muestra OUTLET. RED: 11 fallas; `bun test`: 98 pass. Propuestas del formulario dentro de la versión 2: `04-linea-minima.html`, `05-linea-minima-foto-grande.html`, `06-linea-minima-por-pasos.html`. Pendiente de elección.
+- L81 "me guasta el 05 pero sin foto, no la vamos a cargar al crear el arituclo" → propuesta `07-sin-foto.html` (como 05, sin foto; la foto se sube después desde el artículo). "podes eliminar el tema oscuro?" → se quitó el tema oscuro de la app (tokens oscuros, logo sobre noche, script de tema); reemplaza la decisión del botón de tema (L22). Sin commit.
