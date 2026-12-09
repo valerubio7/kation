@@ -4,16 +4,7 @@ import { authClient } from "./auth";
 function Logo() {
 	return (
 		<h1 style={{ margin: 0, lineHeight: 0 }}>
-			<img
-				className="k-screen__logo k-screen__logo--day"
-				src="/kation-logo.svg"
-				alt="Kation"
-			/>
-			<img
-				className="k-screen__logo k-screen__logo--night"
-				src="/kation-logo-sobre-noche.svg"
-				alt="Kation"
-			/>
+			<img className="k-screen__logo" src="/kation-logo.svg" alt="Kation" />
 		</h1>
 	);
 }

@@ -17,13 +17,6 @@
 	width: min(332px, 100%);
 	height: auto;
 }
-.k-screen__logo--night,
-[data-theme="dark"] .k-screen__logo--day {
-	display: none;
-}
-[data-theme="dark"] .k-screen__logo--night {
-	display: block;
-}
 .k-screen__line {
 	margin: 0;
 	font-size: 18px;
@@ -94,13 +87,6 @@
 	display: block;
 	width: 132px;
 	height: auto;
-}
-.k-bar__logo--night,
-[data-theme="dark"] .k-bar__logo--day {
-	display: none;
-}
-[data-theme="dark"] .k-bar__logo--night {
-	display: block;
 }
 /* The <search> landmark must not change the top bar layout. */
 .k-search-wrap {
@@ -417,21 +403,6 @@
 	outline: 3px solid var(--focus);
 	outline-offset: -3px;
 }
-.k-otag {
-	flex: none;
-	padding: 0 var(--space-3);
-	border: 2px solid var(--ink);
-	border-radius: var(--radius-pill);
-	font: 800 12px / 20px var(--font-body);
-	letter-spacing: 1.2px;
-	text-transform: uppercase;
-}
-.k-otag--photo {
-	position: absolute;
-	top: var(--space-3);
-	left: var(--space-3);
-	background: var(--surface-raised);
-}
 .k-dots {
 	display: flex;
 	align-items: center;
@@ -516,9 +487,6 @@
 [data-view="grid"] .k-dots {
 	margin-top: var(--space-1);
 }
-[data-view="grid"] .k-otag--inline {
-	display: none;
-}
 /* List: one compact line per article. */
 [data-view="list"] .k-item {
 	display: grid;
@@ -574,7 +542,4 @@
 [data-view="list"] .k-dot {
 	width: 20px;
 	height: 20px;
-}
-[data-view="list"] .k-otag--photo {
-	display: none;
 }

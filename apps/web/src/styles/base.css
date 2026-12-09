@@ -1,10 +1,7 @@
 :root {
 	color-scheme: light;
 }
-[data-theme="dark"] {
-	color-scheme: dark;
-}
-/* Browsers paint controls in their own color; follow the theme instead. */
+/* Browsers paint controls in their own color; follow the page instead. */
 button,
 input,
 select,

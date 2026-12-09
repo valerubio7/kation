@@ -8,7 +8,6 @@ type Article = {
 	id: string;
 	code: string;
 	name: string;
-	outlet: boolean;
 	photo: string | null;
 	colors: { name: string; swatch: string }[];
 };
@@ -89,7 +88,6 @@ function Item({ a }: { a: Article }) {
 						</Icon>
 					</span>
 				)}
-				{a.outlet && <span className="k-otag k-otag--photo">Outlet</span>}
 			</span>
 			<span className="k-item__code k-num">{a.code}</span>
 			<span className="k-item__name">
@@ -100,7 +98,6 @@ function Item({ a }: { a: Article }) {
 				>
 					{a.name}
 				</Link>
-				{a.outlet && <span className="k-otag k-otag--inline">Outlet</span>}
 			</span>
 			<Dots colors={a.colors} />
 		</li>
@@ -186,16 +183,7 @@ function TopBar({ name, q }: { name: string; q: string }) {
 				className="k-bar__brand"
 				aria-label="Kation, inicio"
 			>
-				<img
-					className="k-bar__logo k-bar__logo--day"
-					src="/kation-logo.svg"
-					alt="Kation"
-				/>
-				<img
-					className="k-bar__logo k-bar__logo--night"
-					src="/kation-logo-sobre-noche.svg"
-					alt="Kation"
-				/>
+				<img className="k-bar__logo" src="/kation-logo.svg" alt="Kation" />
 			</Link>
 			<search className="k-search-wrap">
 				<form

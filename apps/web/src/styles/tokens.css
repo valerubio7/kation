@@ -1,6 +1,5 @@
 /* Kation · Sistema visual — generated from tokens.json */
-:root,
-[data-theme="light"] {
+:root {
 	--surface: #fff1d6; /* Fondo de toda pantalla (crema en claro, azul noche en oscuro). Texto ink, ink-muted y brand-ink legible encima. */
 	--surface-raised: #ffffff; /* Tarjetas, campos y paneles apoyados sobre surface. Mismo texto que sobre surface. */
 	--surface-sunken: #fbe3b5; /* Zonas hundidas: filas alternas, fondo de listas y barras laterales. ink e ink-muted legibles. */
@@ -34,37 +33,6 @@
 	); /* Anillo de foco de 3px con 2px de separación sobre cualquier superficie (3:1 o más). */
 	--shadow-sm: 0 4px 0 rgba(20, 33, 61, 0.1); /* Tarjetas en reposo: un apoyo plano, sin difuminar. */
 	--shadow-md: 0 10px 0 rgba(20, 33, 61, 0.14); /* Menús, diálogos y tarjetas levantadas. */
-}
-[data-theme="dark"] {
-	--surface: #101a33;
-	--surface-raised: #1b2a4e;
-	--surface-sunken: #0a1226;
-	--ink: #fff1d6;
-	--ink-muted: #c9ccda;
-	--line: #2d3c66;
-	--line-strong: #7a84a6;
-	--brand: #ff7a45;
-	--brand-hover: #ff9567;
-	--on-brand: #101a33;
-	--brand-ink: #ff8f5e;
-	--brand-tint: #3a2230;
-	--verde: #5fd9c6;
-	--on-verde: #101a33;
-	--verde-tint: #12342f;
-	--maiz: #ffc93c;
-	--maiz-tint: #3a2d0b;
-	--rosa: #ff9ec4;
-	--rosa-tint: #3f2038;
-	--noche: #2a3a6b;
-	--success: #7fe3d1;
-	--success-tint: #12342f;
-	--warning: #ffd36b;
-	--warning-tint: #3a2d0b;
-	--danger: #ff9a90;
-	--danger-tint: #3f1d1e;
-	--info: #9dbdf2;
-	--info-tint: #16284a;
-	--focus: var(--ink);
 }
 :root {
 	--space-1: 4px; /* Separación mínima entre ícono y texto. */
