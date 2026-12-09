@@ -5,6 +5,7 @@ import {
 	createErrorMessage,
 	GENERIC_MESSAGE,
 	normalizeCode,
+	sizesOf,
 } from "./new-article";
 
 test("the code is uppercased as you type", () => {
@@ -63,4 +64,17 @@ test("any other error is generic", () => {
 			message: GENERIC_MESSAGE,
 		});
 	expect(GENERIC_MESSAGE).toBe("No pudimos crear el artículo. Probá de nuevo.");
+});
+
+test("sizesOf lists the sizes of one format, in catalog order", () => {
+	const sizes = [
+		{ name: "XS", type: "letters" },
+		{ name: "S", type: "letters" },
+		{ name: "34", type: "numbers" },
+		{ name: "M", type: "letters" },
+		{ name: "ÚNICO", type: "single" },
+	];
+	expect(sizesOf(sizes, "letters")).toBe("XS · S · M");
+	expect(sizesOf(sizes, "single")).toBe("ÚNICO");
+	expect(sizesOf(sizes, "asian")).toBe("");
 });

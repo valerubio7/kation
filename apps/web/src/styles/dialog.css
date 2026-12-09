@@ -1,12 +1,17 @@
-/* "Nuevo artículo": approved artboard 07. The card grows from the button (clip-path morph, see new-article-dialog.tsx). */
+/* "Nuevo artículo": design/lenguaje/03-nuevo-articulo.html. The card grows from the button (clip-path morph, see new-article-dialog.tsx). */
 :root {
-	--scrim: color-mix(in srgb, var(--ink) 22%, transparent);
+	--scrim: color-mix(in srgb, var(--ink) 60%, transparent);
 	--dur-in: 320ms;
 	--dur-mid: 280ms;
 	--dur-out: 220ms;
 	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--ease-in: cubic-bezier(0.4, 0, 1, 1);
 	--stagger: 30ms;
+}
+.k-dlg *,
+.k-dlg *::before,
+.k-dlg *::after {
+	box-sizing: border-box;
 }
 .k-dlg {
 	position: fixed;
@@ -48,7 +53,7 @@
 .k-dlg__morph {
 	position: absolute;
 	inset: 0;
-	background: var(--surface-raised);
+	background: var(--surface);
 }
 .k-dlg[data-morphing] .k-dlg__mw {
 	display: block;
@@ -56,52 +61,51 @@
 .k-dlg[data-morphing] .k-dlg__card {
 	background: transparent;
 }
-.k-dlg[data-morphing] .k-dlg__cw {
-	filter: none;
-}
+/* Always positioned: otherwise the absolute scrim paints over the card. */
 .k-dlg__cw {
 	position: relative;
 	display: flex;
-	width: min(520px, calc(100% - 2 * var(--space-4)));
+	width: min(760px, calc(100% - 2 * var(--space-4)));
 	max-height: calc(100% - 2 * var(--space-4));
 	filter: drop-shadow(var(--shadow-md));
 }
-@media (max-height: 640px) {
-	.k-dlg__cw {
-		overflow-y: auto;
-	}
-}
 .k-dlg__card {
 	width: 100%;
-	background: var(--surface-raised);
+	overflow-y: auto;
+	scrollbar-width: none;
+	background: var(--surface);
 	color: var(--ink);
-	border-radius: var(--radius-lg);
+	border-radius: var(--radius-xl);
+}
+.k-dlg__card::-webkit-scrollbar {
+	display: none;
 }
 .k-dlg form {
-	padding: var(--space-5);
+	padding: 28px;
 }
 .k-dlg__head {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
 	gap: var(--space-4);
-	margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1) var(--space-3) 0;
+	margin-bottom: 18px;
 }
 .k-dlg__title {
 	margin: 0;
-	font: 400 26px / 32px var(--font-display);
+	font: 400 38px / 42px var(--font-display);
+	letter-spacing: -0.8px;
 }
 .k-dlg__x {
 	display: grid;
+	flex: none;
 	place-items: center;
-	width: var(--control-md);
-	height: var(--control-md);
+	width: 44px;
+	height: 44px;
 	padding: 0;
-	border: 0;
-	border-radius: var(--radius-pill);
+	border: 2px solid var(--ink);
+	border-radius: 50%;
 	background: none;
 	cursor: pointer;
-	transition: background-color 150ms;
 }
 .k-dlg__x:hover {
 	background: var(--surface-sunken);
@@ -109,13 +113,29 @@
 .k-dlg__body {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-5);
+	gap: 20px;
+}
+.k-g2 {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-4);
+}
+.k-g2--end {
+	align-items: end;
+}
+@media (max-width: 640px) {
+	.k-g2 {
+		grid-template-columns: 1fr;
+	}
 }
 .k-dlg__foot {
 	display: flex;
 	justify-content: flex-end;
-	gap: var(--space-3);
-	padding-top: var(--space-5);
+	gap: 10px;
+	margin-top: 24px;
+}
+.k-dlg__end .k-err {
+	justify-content: flex-end;
 }
 /* Fields fade and rise with a short stagger; closing is a quick fade. */
 [data-state="open"] .k-rv {
@@ -125,7 +145,7 @@
 [data-state="closed"] .k-rv {
 	animation: k-fade 120ms linear reverse both;
 }
-/* "Línea mínima" fields, as .k-search: just a line that thickens on focus. */
+/* Boxed fields. */
 .k-fld {
 	display: flex;
 	flex-direction: column;
@@ -140,73 +160,40 @@
 	z-index: 7;
 }
 .k-lbl {
-	margin: 0;
 	padding: 0;
-	font: 600 14px / 20px var(--font-body);
-	color: var(--ink-muted);
-	transition: color 0.18s ease-out;
-}
-.k-fld:focus-within > .k-lbl {
-	color: var(--brand-ink);
-}
-.k-line {
-	position: relative;
-	display: flex;
-	align-items: center;
-	min-width: 0;
-}
-.k-line::after {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	height: 2px;
-	background: var(--line-strong);
-	pointer-events: none;
-	transition:
-		height 0.18s ease-out,
-		background-color 0.18s ease-out;
-}
-.k-line:hover::after {
-	background: var(--ink);
-}
-.k-line:focus-within::after {
-	height: 4px;
-	background: var(--brand-ink);
-}
-.k-line:has([aria-invalid="true"])::after,
-.k-line:has([aria-invalid="true"]):focus-within::after {
-	background: var(--danger);
+	font: 800 16px / 24px var(--font-body);
 }
 .k-in {
-	flex: 1;
-	min-width: 0;
-	height: var(--control-md);
-	padding: 0;
-	border: 0;
-	border-radius: 0;
-	background: none;
-	outline: 0;
-	font: 500 20px / 28px var(--font-body);
+	width: 100%;
+	min-height: var(--control-md);
+	padding: 0 var(--space-4);
+	border: 2px solid var(--line-strong);
+	border-radius: var(--radius-md);
+	background: var(--surface-raised);
+	color: var(--ink);
+	font: 500 16px / 24px var(--font-body);
 }
 .k-in::placeholder {
 	color: var(--ink-muted);
 	opacity: 1;
 }
-.k-in--code {
-	letter-spacing: 0.5px;
+.k-in[aria-invalid="true"] {
+	border-color: var(--danger);
 }
 .k-hint {
 	margin: 0;
 	font: 600 14px / 20px var(--font-body);
 	color: var(--ink-muted);
 }
+/* A field's error takes the place of its hint. */
+.k-err:not(:empty) + .k-hint {
+	display: none;
+}
 .k-err {
 	display: flex;
-	gap: var(--space-2);
+	gap: 6px;
 	align-items: flex-start;
-	margin: var(--space-1) 0 0;
+	margin: 0;
 	font: 800 14px / 20px var(--font-body);
 	color: var(--danger);
 }
@@ -214,21 +201,19 @@
 	display: none;
 }
 .k-err .k-ic {
-	width: 20px;
-	height: 20px;
+	width: 18px;
+	height: 18px;
+	margin-top: 2px;
 }
-/* Formato de talle: a single line. */
+/* Formato de talle: pill chips, the selected one in noche. */
 .k-sg {
-	display: inline-flex;
-	align-self: flex-start;
-	max-width: 100%;
-	padding: 2px;
-	border: 2px solid var(--line-strong);
-	border-radius: var(--radius-pill);
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
 }
 .k-sgo {
 	position: relative;
-	flex: none;
+	display: inline-flex;
 }
 .k-sgo input {
 	position: absolute;
@@ -240,27 +225,28 @@
 	cursor: pointer;
 }
 .k-sgo span {
-	display: flex;
+	display: inline-flex;
 	align-items: center;
-	min-height: 40px;
-	padding: 0 var(--space-2);
+	min-height: 36px;
+	padding: 6px 16px;
+	border: 2px solid var(--ink);
 	border-radius: var(--radius-pill);
-	font: 600 16px / 24px var(--font-body);
-	white-space: nowrap;
-	transition:
-		background-color 150ms,
-		color 150ms;
+	font: 800 13px / 20px var(--font-body);
 }
-.k-sgo:hover span {
+.k-sgo:hover input:not(:checked) + span {
 	background: var(--surface-sunken);
 }
 .k-sgo input:checked + span {
-	background: var(--ink);
-	color: var(--surface-raised);
+	background: var(--noche);
+	border-color: var(--noche);
+	color: var(--surface);
 }
 .k-sgo input:focus-visible + span {
 	outline: 3px solid var(--focus);
 	outline-offset: 2px;
+}
+.k-fld:has([aria-invalid="true"]) .k-sgo span {
+	border-color: var(--danger);
 }
 /* Ubicación combobox. */
 .k-cb {
@@ -270,35 +256,36 @@
 	position: absolute;
 	left: 0;
 	right: 0;
-	top: calc(100% + var(--space-1));
+	top: calc(100% + 6px);
 	z-index: 6;
-	max-height: 216px;
+	max-height: 210px;
 	overflow-y: auto;
 	margin: 0;
-	padding: var(--space-2);
-	list-style: none;
+	padding: 6px;
 	background: var(--surface-raised);
-	border: 2px solid var(--line-strong);
+	border: 2px solid var(--line);
 	border-radius: var(--radius-md);
-	box-shadow: var(--shadow-sm);
+	box-shadow: var(--shadow-md);
 }
 .k-lo {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
-	min-height: var(--control-md);
-	padding: 0 var(--space-4);
-	border-radius: var(--radius-pill);
-	font: 800 16px / 24px var(--font-body);
+	padding: 10px 12px;
+	border-radius: 12px;
+	font: 800 14px / 20px var(--font-body);
 	cursor: pointer;
 }
 .k-lo .k-ic {
-	width: 20px;
-	height: 20px;
+	width: 18px;
+	height: 18px;
 }
 .k-lo.is-active,
 .k-lo:hover {
-	background: var(--surface-sunken);
+	background: var(--surface);
+}
+.k-lo.is-active {
+	outline: 2px solid var(--ink);
 }
 .k-lo--none {
 	color: var(--ink-muted);
@@ -308,23 +295,44 @@
 .k-lo--none:hover {
 	background: none;
 }
-/* Toast. */
+.k-note {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	padding: 12px 16px;
+	border-radius: var(--radius-md);
+	background: var(--maiz);
+	color: var(--ink);
+	font: 600 13px / 18px var(--font-body);
+}
+.k-note .k-ic {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+/* Toast: the reference's noche pill. */
 .k-toast {
 	position: fixed;
 	left: 50%;
 	bottom: var(--space-6);
 	z-index: 20;
 	display: flex;
-	gap: var(--space-3);
+	gap: 10px;
 	align-items: center;
-	padding: var(--space-3) var(--space-5);
-	border-radius: var(--radius-md);
-	background: var(--success-tint);
-	color: var(--success);
-	font: 800 16px / 24px var(--font-body);
+	padding: 12px 22px;
+	border-radius: var(--radius-pill);
+	background: var(--noche);
+	color: var(--surface);
+	box-shadow: var(--shadow-md);
+	font: 800 14px / 20px var(--font-body);
 	transform: translateX(-50%);
 	animation: k-toast var(--dur-out) var(--ease-out) both;
 	pointer-events: none;
+}
+.k-toast .k-ic {
+	width: 18px;
+	height: 18px;
+	color: var(--maiz);
 }
 .k-toast:empty {
 	display: none;
@@ -348,13 +356,45 @@
 	[data-state="closed"] .k-rv {
 		animation-direction: reverse;
 	}
-	.k-line::after,
-	.k-lbl,
-	.k-sgo span,
-	.k-dlg__x {
-		transition-duration: 0s;
-	}
 	.k-toast {
 		animation: none;
+	}
+}
+/* Hovering or focusing a size format shows its sizes (e.g. "S · M · L"). */
+.k-sgo {
+	position: relative;
+}
+.k-tip {
+	position: absolute;
+	/* Below and left-aligned: above or centered gets clipped by the card. */
+	left: 0;
+	top: calc(100% + var(--space-2));
+	z-index: 2;
+	padding: 6px 12px;
+	border-radius: var(--radius-pill);
+	background: var(--noche);
+	color: var(--surface);
+	font: 700 13px / 18px var(--font-body);
+	white-space: nowrap;
+	box-shadow: var(--shadow-md);
+	pointer-events: none;
+	opacity: 0;
+	transform: translateY(-4px);
+	transition:
+		opacity 0.15s ease-out,
+		transform 0.15s ease-out;
+}
+.k-tip:empty {
+	display: none;
+}
+.k-sgo:hover .k-tip,
+.k-sgo:focus-within .k-tip {
+	opacity: 1;
+	transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.k-tip {
+		transition: none;
+		transform: none;
 	}
 }

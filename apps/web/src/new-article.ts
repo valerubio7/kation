@@ -16,6 +16,16 @@ export const SIZE_FORMATS = [
 ] as const;
 export type SizeType = (typeof SIZE_FORMATS)[number]["value"];
 
+// What a size-format chip shows on hover: its sizes, from GET /api/stock/sizes.
+export const sizesOf = (
+	sizes: { name: string; type: string }[],
+	type: SizeType,
+) =>
+	sizes
+		.filter((s) => s.type === type)
+		.map((s) => s.name)
+		.join(" · ");
+
 export const normalizeCode = (raw: string) => raw.toUpperCase();
 
 // `typing`: only forbidden characters count, so "VES-" is fine until you stop.

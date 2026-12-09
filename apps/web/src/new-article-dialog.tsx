@@ -15,6 +15,7 @@ import {
 	normalizeCode,
 	SIZE_FORMATS,
 	type SizeType,
+	sizesOf,
 } from "./new-article";
 
 type Location = { id: string; name: string };
@@ -104,60 +105,57 @@ function LocationCombobox({
 	return (
 		<>
 			<div className="k-cb">
-				<div className="k-line">
-					<input
-						className="k-in"
-						id={id}
-						type="text"
-						role="combobox"
-						aria-autocomplete="list"
-						aria-expanded={open}
-						aria-controls={list}
-						aria-activedescendant={
-							active >= 0 ? `${list}-${active}` : undefined
-						}
-						aria-required="true"
-						aria-describedby={`${id}-e`}
-						aria-invalid={!!(error || addError)}
-						autoComplete="off"
-						spellCheck={false}
-						value={value}
-						onChange={(e) => {
-							onChange(e.target.value.toUpperCase());
-							setAddError("");
-							setActive(-1);
+				<input
+					className="k-in"
+					id={id}
+					type="text"
+					placeholder="Ej: B-3"
+					role="combobox"
+					aria-autocomplete="list"
+					aria-expanded={open}
+					aria-controls={list}
+					aria-activedescendant={active >= 0 ? `${list}-${active}` : undefined}
+					aria-required="true"
+					aria-describedby={`${id}-e`}
+					aria-invalid={!!(error || addError)}
+					autoComplete="off"
+					spellCheck={false}
+					value={value}
+					onChange={(e) => {
+						onChange(e.target.value.toUpperCase());
+						setAddError("");
+						setActive(-1);
+						setOpen(true);
+					}}
+					onFocus={() => setOpen(true)}
+					onClick={() => setOpen(true)}
+					onBlur={() => {
+						if (exact && selected?.id !== exact.id) onSelect(exact);
+						setOpen(false);
+					}}
+					onKeyDown={(e) => {
+						if (e.code === "ArrowDown" || e.code === "ArrowUp") {
+							e.preventDefault();
 							setOpen(true);
-						}}
-						onFocus={() => setOpen(true)}
-						onClick={() => setOpen(true)}
-						onBlur={() => {
-							if (exact && selected?.id !== exact.id) onSelect(exact);
+							const n = options.length;
+							if (n)
+								setActive(
+									e.code === "ArrowDown"
+										? (active + 1) % n
+										: (active - 1 + n) % n,
+								);
+						} else if (e.code === "Enter" && open) {
+							e.preventDefault();
+							const o = options[active] ?? exact;
+							if (o) void pick(o);
+						} else if (e.code === "Escape" && open) {
+							// Closes the list only, not the dialog.
+							e.preventDefault();
+							e.stopPropagation();
 							setOpen(false);
-						}}
-						onKeyDown={(e) => {
-							if (e.code === "ArrowDown" || e.code === "ArrowUp") {
-								e.preventDefault();
-								setOpen(true);
-								const n = options.length;
-								if (n)
-									setActive(
-										e.code === "ArrowDown"
-											? (active + 1) % n
-											: (active - 1 + n) % n,
-									);
-							} else if (e.code === "Enter" && open) {
-								e.preventDefault();
-								const o = options[active] ?? exact;
-								if (o) void pick(o);
-							} else if (e.code === "Escape" && open) {
-								// Closes the list only, not the dialog.
-								e.preventDefault();
-								e.stopPropagation();
-								setOpen(false);
-							}
-						}}
-					/>
-				</div>
+						}
+					}}
+				/>
 				{open && (
 					<div
 						className="k-lb"
@@ -199,7 +197,7 @@ function LocationCombobox({
 				)}
 			</div>
 			<FieldError id={`${id}-e`} message={error || addError} />
-			<p className="k-hint">Escribí para buscar en el catálogo.</p>
+			<p className="k-hint">Elegí una del catálogo o agregá una nueva.</p>
 		</>
 	);
 }
@@ -219,6 +217,15 @@ function Form({
 	const queryClient = useQueryClient();
 	const codeRef = useRef<HTMLInputElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
+	const { data: sizes = [] } = useQuery({
+		queryKey: ["sizes"],
+		queryFn: async (): Promise<{ name: string; type: string }[]> => {
+			const res = await fetch("/api/stock/sizes");
+			if (!res.ok) throw new Error(String(res.status));
+			return res.json();
+		},
+		staleTime: Number.POSITIVE_INFINITY,
+	});
 	const formatRef = useRef<HTMLFieldSetElement>(null);
 	const locRef = useRef<HTMLDivElement>(null);
 	const [code, setCode] = useState("");
@@ -291,14 +298,15 @@ function Form({
 				</button>
 			</div>
 			<div className="k-dlg__body">
-				<div className="k-fld k-rv" style={rise(1)}>
-					<label className="k-lbl" htmlFor={`${id}-code`}>
-						Código
-					</label>
-					<div className="k-line">
+				<div className="k-g2">
+					<div className="k-fld k-rv" style={rise(1)}>
+						<label className="k-lbl" htmlFor={`${id}-code`}>
+							Código
+						</label>
 						<input
 							ref={codeRef}
-							className="k-in k-in--code"
+							className="k-in"
+							placeholder="Ej: VES-002"
 							id={`${id}-code`}
 							type="text"
 							maxLength={20}
@@ -316,20 +324,19 @@ function Form({
 							}}
 							onBlur={() => code && set({ code: codeError(code) })}
 						/>
+						<FieldError id={`${id}-code-e`} message={errors.code} />
+						<p className="k-hint" id={`${id}-code-h`}>
+							No se puede cambiar después.
+						</p>
 					</div>
-					<FieldError id={`${id}-code-e`} message={errors.code} />
-					<p className="k-hint" id={`${id}-code-h`}>
-						No se puede cambiar después.
-					</p>
-				</div>
-				<div className="k-fld k-rv" style={rise(2)}>
-					<label className="k-lbl" htmlFor={`${id}-name`}>
-						Nombre
-					</label>
-					<div className="k-line">
+					<div className="k-fld k-rv" style={rise(2)}>
+						<label className="k-lbl" htmlFor={`${id}-name`}>
+							Nombre
+						</label>
 						<input
 							ref={nameRef}
 							className="k-in"
+							placeholder="Ej: VESTIDO HIBISCO"
 							id={`${id}-name`}
 							type="text"
 							autoComplete="off"
@@ -342,8 +349,9 @@ function Form({
 								set({ name: undefined });
 							}}
 						/>
+						<FieldError id={`${id}-name-e`} message={errors.name} />
+						<p className="k-hint">No puede repetirse.</p>
 					</div>
-					<FieldError id={`${id}-name-e`} message={errors.name} />
 				</div>
 				<fieldset
 					ref={formatRef}
@@ -359,6 +367,7 @@ function Form({
 									type="radio"
 									name={`${id}-fmt`}
 									value={f.value}
+									aria-describedby={`${id}-fmt-${f.value}`}
 									checked={format === f.value}
 									onChange={() => {
 										setFormat(f.value);
@@ -366,45 +375,56 @@ function Form({
 									}}
 								/>
 								<span>{f.label}</span>
+								<span
+									className="k-tip"
+									role="tooltip"
+									id={`${id}-fmt-${f.value}`}
+								>
+									{sizesOf(sizes, f.value)}
+								</span>
 							</label>
 						))}
 					</div>
 					<FieldError id={`${id}-fmt-e`} message={errors.format} />
 				</fieldset>
-				<div className="k-fld k-rv" style={rise(4)} ref={locRef}>
-					<label className="k-lbl" htmlFor={`${id}-loc`}>
-						Ubicación
-					</label>
-					<LocationCombobox
-						id={`${id}-loc`}
-						value={loc}
-						selected={location}
-						error={errors.location}
-						onChange={(v) => {
-							setLoc(v);
-							setLocation(null);
-							set({ location: undefined });
-						}}
-						onSelect={(l) => {
-							setLocation(l);
-							setLoc(l.name);
-							set({ location: undefined });
-						}}
-					/>
+				<div className="k-g2 k-g2--end">
+					<div className="k-fld k-rv" style={rise(4)} ref={locRef}>
+						<label className="k-lbl" htmlFor={`${id}-loc`}>
+							Ubicación
+						</label>
+						<LocationCombobox
+							id={`${id}-loc`}
+							value={loc}
+							selected={location}
+							error={errors.location}
+							onChange={(v) => {
+								setLoc(v);
+								setLocation(null);
+								set({ location: undefined });
+							}}
+							onSelect={(l) => {
+								setLocation(l);
+								setLoc(l.name);
+								set({ location: undefined });
+							}}
+						/>
+					</div>
+					<p className="k-note k-rv" style={rise(4)}>
+						<Icon>
+							<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+							<circle cx="12" cy="13" r="4" />
+						</Icon>
+						<span>
+							<b>La foto va después.</b> Se sube desde el artículo, junto con
+							las fotos de cada color.
+						</span>
+					</p>
 				</div>
 			</div>
 			<div className="k-dlg__end k-rv" style={rise(5)}>
 				<FieldError id={`${id}-form-e`} message={errors.form} />
 				<div className="k-dlg__foot">
-					<button
-						type="button"
-						className="k-btn k-btn--ghost"
-						disabled={busy}
-						onClick={onClose}
-					>
-						Cancelar
-					</button>
-					<button type="submit" className="k-btn" disabled={busy}>
+					<button type="submit" className="k-btn k-btn--sm" disabled={busy}>
 						{busy ? "Creando…" : "Crear artículo"}
 					</button>
 				</div>
@@ -473,8 +493,8 @@ export function NewArticleDialog({
 				backgroundColor: "var(--brand)",
 			};
 			const to = {
-				clipPath: box(c.getBoundingClientRect(), 28),
-				backgroundColor: "var(--surface-raised)",
+				clipPath: box(c.getBoundingClientRect(), 32),
+				backgroundColor: "var(--surface)",
 			};
 			r.dataset.morphing = "true";
 			anim = m.animate(open ? [from, to] : [to, from], {
