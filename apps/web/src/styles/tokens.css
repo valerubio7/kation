@@ -31,8 +31,8 @@
 	--focus: var(
 		--ink
 	); /* Anillo de foco de 3px con 2px de separación sobre cualquier superficie (3:1 o más). */
-	--shadow-sm: 0 4px 0 rgba(20, 33, 61, 0.1); /* Tarjetas en reposo: un apoyo plano, sin difuminar. */
-	--shadow-md: 0 10px 0 rgba(20, 33, 61, 0.14); /* Menús, diálogos y tarjetas levantadas. */
+	--shadow-sm: 0 1px 2px rgba(20, 33, 61, 0.06); /* Tarjetas en reposo: apoyo suave. */
+	--shadow-md: 0 16px 40px rgba(20, 33, 61, 0.16); /* Menús, diálogos y tarjetas levantadas: sombra difuminada. */
 }
 :root {
 	--space-1: 4px; /* Separación mínima entre ícono y texto. */
@@ -46,6 +46,7 @@
 	--radius-sm: 10px; /* Casillas y elementos chicos. */
 	--radius-md: 18px; /* Campos, alertas y bloques internos. */
 	--radius-lg: 28px; /* Tarjetas, paneles y bloques de portada. */
+	--radius-xl: 32px; /* Marco de la app y diálogos. */
 	--radius-pill: 999px; /* Botones y etiquetas de estado: todo lo accionable es píldora. */
 	--control-sm: 40px; /* Botón compacto, solo en escritorio. */
 	--control-md: 48px; /* Alto estándar de botón y campo (mínimo táctil). */

@@ -31,17 +31,29 @@ body {
 	min-height: var(--control-md);
 	padding: 0 var(--space-6);
 	border-radius: var(--radius-pill);
-	border: 3px solid transparent;
-	font: 800 17px / 24px var(--font-body);
+	border: 2px solid var(--noche);
+	font: 800 15px / 24px var(--font-body);
 	cursor: pointer;
-	background: var(--brand);
-	color: var(--on-brand);
+	background: var(--noche);
+	color: var(--surface);
+	text-decoration: none;
+	white-space: nowrap;
 }
 .k-btn:hover {
+	filter: brightness(1.25);
+}
+.k-btn--brand {
+	background: var(--brand);
+	border-color: var(--brand);
+	color: var(--on-brand);
+}
+.k-btn--brand:hover {
 	background: var(--brand-hover);
+	filter: none;
 }
 .k-btn--verde {
 	background: var(--verde);
+	border-color: var(--verde);
 	color: var(--on-verde);
 }
 .k-btn--verde:hover {
@@ -55,16 +67,20 @@ body {
 }
 .k-btn--outline:hover {
 	background: var(--surface-sunken);
+	filter: none;
 }
 .k-btn--ghost {
 	background: transparent;
+	border-color: transparent;
 	color: var(--brand-ink);
 }
 .k-btn--ghost:hover {
 	background: var(--brand-tint);
+	filter: none;
 }
 .k-btn--danger {
 	background: var(--danger);
+	border-color: var(--danger);
 	color: var(--surface-raised);
 }
 .k-btn--lg {
@@ -93,7 +109,7 @@ body {
 	min-height: var(--control-md);
 	padding: 0 var(--space-4);
 	border-radius: var(--radius-md);
-	border: 3px solid var(--line-strong);
+	border: 2px solid var(--line-strong);
 	background: var(--surface-raised);
 	color: var(--ink);
 	font: 500 16px / 24px var(--font-body);

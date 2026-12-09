@@ -9,6 +9,73 @@ function Logo() {
 	);
 }
 
+const garment = (d: string[]) => (
+	<svg
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="1.4"
+		strokeLinecap="round"
+		strokeLinejoin="round"
+		aria-hidden="true"
+	>
+		{d.map((p) => (
+			<path key={p} d={p} />
+		))}
+	</svg>
+);
+
+const shirtPath = "M8 3l-5 3 2.5 4L8 9v12h8V9l2.5 1L21 6l-5-3a4 4 0 0 1-8 0z";
+
+const dots = (colors: string[]) =>
+	colors.map((c) => <i key={c} style={{ background: c }} />);
+
+// Decorative color blocks from the approved artboard; no data behind them.
+function Mosaic() {
+	return (
+		<div className="k-mosaic" aria-hidden="true">
+			<div className="k-block k-block--brand k-block--wide">
+				{garment([
+					"M9 3v6l-2 1.5L3.5 21h17L17 10.5 15 9V3",
+					"M9 3c.5 2.5 5.5 2.5 6 0",
+					"M7 10.5c3 1.5 7 1.5 10 0",
+				])}
+			</div>
+			<div className="k-block k-block--verde">{garment([shirtPath])}</div>
+			<div className="k-block k-block--maiz">
+				{garment(["M7 3h10l1 18h-5l-1-10-1 10H6z", "M7 7h10"])}
+			</div>
+			<div className="k-block k-block--noche">
+				{dots([
+					"#F4A6C0",
+					"#1F1F24",
+					"#F3E6C8",
+					"#8EC5E8",
+					"#6B7A3A",
+					"#C26A4A",
+				])}
+			</div>
+			<div className="k-block k-block--rosa">
+				{garment([shirtPath, "M9 15h6"])}
+			</div>
+			<div className="k-block k-block--blanco k-block--dots">
+				{dots([
+					"#F4A6C0",
+					"#D9A5A8",
+					"#1B2A5C",
+					"#8EC5E8",
+					"#D8C3A0",
+					"#B5B5B8",
+					"#1F1F24",
+				])}
+			</div>
+			<div className="k-block k-block--tint">
+				{garment(["M12 3l9 9-9 9-9-9z", "M8 12h8"])}
+			</div>
+		</div>
+	);
+}
+
 const alertIcon = (
 	<svg
 		width="24"
@@ -64,7 +131,6 @@ export function SignInScreen({ error }: { error?: string }) {
 	const alert = rejected ? (
 		<>
 			<b>Sin acceso</b>
-			<br />
 			Tu cuenta de Google no tiene acceso a Kation. Pedile a la administradora
 			que te dé de alta.
 		</>
@@ -73,23 +139,30 @@ export function SignInScreen({ error }: { error?: string }) {
 	) : null;
 
 	return (
-		<main className="k-screen">
-			<Logo />
-			{alert && (
-				<div className="k-alert k-alert--danger" role="alert">
-					{alertIcon}
-					<div>{alert}</div>
-				</div>
-			)}
-			<button
-				type="button"
-				className="k-btn k-btn--lg k-btn--primary"
-				disabled={pending}
-				onClick={signIn}
-			>
-				{googleMark}
-				<span>{pending ? "Abriendo Google…" : "Entrar con Google"}</span>
-			</button>
-		</main>
+		<div className="k-frame">
+			<div className="k-app k-app--login">
+				<Mosaic />
+				<main className="k-entry">
+					<Logo />
+					<div className="k-entry__box">
+						{alert && (
+							<div className="k-alert k-alert--danger" role="alert">
+								{alertIcon}
+								<div>{alert}</div>
+							</div>
+						)}
+						<button
+							type="button"
+							className="k-btn k-btn--brand k-btn--lg"
+							disabled={pending}
+							onClick={signIn}
+						>
+							{googleMark}
+							<span>{pending ? "Abriendo Google…" : "Entrar con Google"}</span>
+						</button>
+					</div>
+				</main>
+			</div>
+		</div>
 	);
 }

@@ -15,3 +15,6 @@ textarea {
 	color: var(--ink-muted);
 	border-color: var(--line-strong);
 }
+.k-btn[disabled]:hover {
+	filter: none;
+}
