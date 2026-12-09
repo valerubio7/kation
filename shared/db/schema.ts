@@ -2,10 +2,16 @@ import { sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
+	date,
+	foreignKey,
 	index,
+	integer,
 	pgTable,
+	smallint,
 	text,
 	timestamp,
+	unique,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 
@@ -78,4 +84,113 @@ export const verifications = pgTable(
 		updatedAt: timestamptz("updated_at").notNull().defaultNow(),
 	},
 	(t) => [index("verifications_identifier_idx").on(t.identifier)],
+);
+
+const sizeTypes = sql`('letters', 'numbers', 'single')`;
+
+export const sizes = pgTable(
+	"sizes",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		name: text().notNull(),
+		type: text().notNull(),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [
+		check("sizes_name_uppercase", sql`${t.name} = upper(${t.name})`),
+		check("sizes_type_check", sql`${t.type} in ${sizeTypes}`),
+		unique("sizes_name_unique").on(t.name),
+		// Target of the variants composite foreign key.
+		unique("sizes_id_type_unique").on(t.id, t.type),
+	],
+);
+
+export const colors = pgTable(
+	"colors",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		name: text().notNull(),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [uniqueIndex("colors_name_unique").on(sql`lower(${t.name})`)],
+);
+
+export const locations = pgTable(
+	"locations",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		name: text().notNull(),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [uniqueIndex("locations_name_unique").on(sql`lower(${t.name})`)],
+);
+
+export const articles = pgTable(
+	"articles",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		number: integer().notNull(),
+		enteredOn: date("entered_on")
+			.notNull()
+			.default(
+				sql`(now() at time zone 'America/Argentina/Buenos_Aires')::date`,
+			),
+		year: smallint()
+			.notNull()
+			.generatedAlwaysAs(sql`extract(year from entered_on)`),
+		name: text().notNull(),
+		supplierCode: text("supplier_code"),
+		outlet: boolean().notNull().default(false),
+		sizeType: text("size_type").notNull(),
+		unsortedQuantity: integer("unsorted_quantity").notNull().default(0),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [
+		check("articles_number_range", sql`${t.number} between 1000 and 9999`),
+		check("articles_size_type_check", sql`${t.sizeType} in ${sizeTypes}`),
+		check("articles_unsorted_quantity_check", sql`${t.unsortedQuantity} >= 0`),
+		unique("articles_year_number_unique").on(t.year, t.number),
+		uniqueIndex("articles_name_unique").on(sql`lower(trim(${t.name}))`),
+		// Target of the variants composite foreign key.
+		unique("articles_id_size_type_unique").on(t.id, t.sizeType),
+	],
+);
+
+export const variants = pgTable(
+	"variants",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		articleId: uuid("article_id")
+			.notNull()
+			.references(() => articles.id),
+		sizeId: uuid("size_id").notNull(),
+		colorId: uuid("color_id")
+			.notNull()
+			.references(() => colors.id),
+		locationId: uuid("location_id")
+			.notNull()
+			.references(() => locations.id),
+		sizeType: text("size_type").notNull(),
+		quantity: integer().notNull().default(0),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [
+		check("variants_quantity_check", sql`${t.quantity} >= 0`),
+		unique("variants_article_size_color_unique").on(
+			t.articleId,
+			t.sizeId,
+			t.colorId,
+		),
+		// Together these force the size to have the article's size type.
+		foreignKey({
+			name: "variants_size_type_fk",
+			columns: [t.sizeId, t.sizeType],
+			foreignColumns: [sizes.id, sizes.type],
+		}),
+		foreignKey({
+			name: "variants_article_size_type_fk",
+			columns: [t.articleId, t.sizeType],
+			foreignColumns: [articles.id, articles.sizeType],
+		}),
+	],
 );
