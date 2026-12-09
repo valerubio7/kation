@@ -157,6 +157,8 @@ test("every stock endpoint answers 401 without a session", async () => {
 		["GET", "/articles/x"],
 		["POST", "/articles/x/entries"],
 		["POST", "/articles/x/classify"],
+		["POST", "/variants/x/outlet"],
+		["PUT", "/articles/x/outlet"],
 		["PUT", "/variants/x/quantity"],
 		["PATCH", "/articles/x/location"],
 	]) {
@@ -291,20 +293,17 @@ test("articles: code is stored uppercase, response shape and defaults", async ()
 		name: `  ${P} Uno `,
 		sizeType: "letters",
 		locationId: loc,
-		supplierCode: "SUP-1",
-		outlet: true,
 	});
 	expect(a.status).toBe(201);
 	expect(a.body).toEqual({
 		id: a.body.id,
 		code: `${P}-A1`,
 		name: `${P} Uno`,
-		outlet: true,
-		supplierCode: "SUP-1",
 		enteredOn: a.body.enteredOn,
 		location: `${P} Deposito`,
 		sizeType: "letters",
 		unsortedQuantity: 0,
+		outletQuantity: 0,
 		stock: 0,
 		photo: null,
 		colors: [],
@@ -313,8 +312,25 @@ test("articles: code is stored uppercase, response shape and defaults", async ()
 	expect(
 		(await sql`select code from articles where id = ${a.body.id}`)[0].code,
 	).toBe(`${P}-A1`);
-	const b = await article(`${P} Dos`, loc, { sizeType: "single" });
-	expect(b.body).toMatchObject({ outlet: false, supplierCode: null });
+	// Removed fields are ignored on input and never come back.
+	const b = await article(`${P} Dos`, loc, {
+		sizeType: "single",
+		supplierCode: "SUP-1",
+		outlet: true,
+	});
+	expect(b.status).toBe(201);
+	expect(b.body.outletQuantity).toBe(0);
+	expect(b.body).not.toHaveProperty("supplierCode");
+	expect(b.body).not.toHaveProperty("outlet");
+	const detail = (await call("GET", `/articles/${b.body.id}`)).body;
+	const listed = (await call("GET", "/articles")).body.find(
+		(x: Any) => x.id === b.body.id,
+	);
+	for (const x of [detail, listed]) {
+		expect(x).not.toHaveProperty("supplierCode");
+		expect(x).not.toHaveProperty("outlet");
+		expect(x.outletQuantity).toBe(0);
+	}
 });
 
 const CODE_ERROR =
@@ -840,4 +856,187 @@ test("location change moves the article; unknown or invalid location changes not
 	expect((await call("GET", `/articles/${id}`)).body.location).toBe(
 		`${P} Otro`,
 	);
+});
+
+const outletQuantity = async (id: string) =>
+	(await sql`select outlet_quantity as q from articles where id = ${id}`)[0]
+		.q as number;
+
+test("classify to outlet moves unsorted units to the outlet and accumulates", async () => {
+	const id = await mkArticle();
+	await call("POST", `/articles/${id}/entries`, { quantity: 10 });
+	const a = await call("POST", `/articles/${id}/classify`, {
+		outlet: true,
+		quantity: 4,
+	});
+	expect(a.status).toBe(200);
+	expect(a.body).toMatchObject({
+		unsortedQuantity: 6,
+		outletQuantity: 4,
+		stock: 0,
+	});
+	const b = await call("POST", `/articles/${id}/classify`, {
+		outlet: true,
+		quantity: 2,
+	});
+	expect(b.body).toMatchObject({ unsortedQuantity: 4, outletQuantity: 6 });
+	expect(await unsorted(id)).toBe(4);
+	expect(await outletQuantity(id)).toBe(6);
+	expect(await variantRows(id)).toEqual([]);
+	expect((await call("GET", `/articles/${id}`)).body).toMatchObject({
+		outletQuantity: 6,
+		stock: 0,
+	});
+});
+
+test("classify to outlet refuses more than available, changing nothing", async () => {
+	const id = await mkArticle();
+	await call("POST", `/articles/${id}/entries`, { quantity: 3 });
+	expect(
+		await call("POST", `/articles/${id}/classify`, {
+			outlet: true,
+			quantity: 4,
+		}),
+	).toEqual({
+		status: 409,
+		body: { error: "Not enough unsorted units: 3 left" },
+	});
+	expect(await unsorted(id)).toBe(3);
+	expect(await outletQuantity(id)).toBe(0);
+});
+
+test("classify: any other body shape is 400 and changes nothing; unknown article is 404", async () => {
+	const id = await mkArticle();
+	const rosa = await mkColor();
+	await call("POST", `/articles/${id}/entries`, { quantity: 3 });
+	for (const b of [
+		{ outlet: true },
+		{ outlet: true, quantity: 0 },
+		{ outlet: true, quantity: 1.5 },
+		{ outlet: false, quantity: 1 },
+		{ outlet: "yes", quantity: 1 },
+		{ outlet: true, size: "M", quantity: 1 },
+		{ outlet: true, size: "M", colorId: rosa, quantity: 1 },
+		{ size: "M", colorId: rosa, quantity: 1, outlet: false },
+		{ quantity: 1 },
+		{},
+	])
+		expect([
+			b,
+			(await call("POST", `/articles/${id}/classify`, b)).status,
+		]).toEqual([b, 400]);
+	expect(await unsorted(id)).toBe(3);
+	expect(await outletQuantity(id)).toBe(0);
+	expect(await variantRows(id)).toEqual([]);
+	expect(
+		await call("POST", `/articles/${crypto.randomUUID()}/classify`, {
+			outlet: true,
+			quantity: 1,
+		}),
+	).toEqual({ status: 404, body: { error: "Article not found" } });
+});
+
+test("two concurrent outlet classifies of the last unit: exactly one succeeds", async () => {
+	const id = await mkArticle();
+	await call("POST", `/articles/${id}/entries`, { quantity: 1 });
+	const res = await Promise.all(
+		[1, 2].map(() =>
+			call("POST", `/articles/${id}/classify`, { outlet: true, quantity: 1 }),
+		),
+	);
+	expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
+	expect(res.find((r) => r.status === 409)?.body).toEqual({
+		error: "Not enough unsorted units: 0 left",
+	});
+	expect(await unsorted(id)).toBe(0);
+	expect(await outletQuantity(id)).toBe(1);
+});
+
+async function mkVariant(quantity: number) {
+	const id = await mkArticle();
+	const rosa = await mkColor();
+	await call("POST", `/articles/${id}/entries`, { quantity });
+	await call("POST", `/articles/${id}/classify`, {
+		size: "M",
+		colorId: rosa,
+		quantity,
+	});
+	const [v] = await sql`select id from variants where article_id = ${id}`;
+	return { id, variantId: v.id as string };
+}
+
+test("variant to outlet moves units in one step and returns the article", async () => {
+	const { id, variantId } = await mkVariant(5);
+	const r = await call("POST", `/variants/${variantId}/outlet`, {
+		quantity: 2,
+	});
+	expect(r.status).toBe(200);
+	expect(r.body).toMatchObject({ id, outletQuantity: 2, stock: 3 });
+	await call("POST", `/variants/${variantId}/outlet`, { quantity: 3 });
+	expect(await variantRows(id)).toMatchObject([{ quantity: 0 }]);
+	expect(await outletQuantity(id)).toBe(5);
+});
+
+test("variant to outlet refuses more than the variant has, changing nothing", async () => {
+	const { id, variantId } = await mkVariant(2);
+	expect(
+		await call("POST", `/variants/${variantId}/outlet`, { quantity: 3 }),
+	).toEqual({
+		status: 409,
+		body: { error: "Not enough units in this variant: 2 left" },
+	});
+	expect(await variantRows(id)).toMatchObject([{ quantity: 2 }]);
+	expect(await outletQuantity(id)).toBe(0);
+});
+
+test("variant to outlet: invalid quantity is 400, unknown variant is 404, nothing changes", async () => {
+	const { id, variantId } = await mkVariant(2);
+	for (const quantity of [0, -1, 1.5, "1", undefined])
+		expect(
+			(await call("POST", `/variants/${variantId}/outlet`, { quantity }))
+				.status,
+		).toBe(400);
+	for (const bad of [crypto.randomUUID(), "x"])
+		expect(
+			await call("POST", `/variants/${bad}/outlet`, { quantity: 1 }),
+		).toEqual({ status: 404, body: { error: "Variant not found" } });
+	expect(await variantRows(id)).toMatchObject([{ quantity: 2 }]);
+	expect(await outletQuantity(id)).toBe(0);
+});
+
+test("two concurrent variant-to-outlet moves of the last unit: exactly one succeeds", async () => {
+	const { id, variantId } = await mkVariant(1);
+	const res = await Promise.all(
+		[1, 2].map(() =>
+			call("POST", `/variants/${variantId}/outlet`, { quantity: 1 }),
+		),
+	);
+	expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
+	expect(res.find((r) => r.status === 409)?.body).toEqual({
+		error: "Not enough units in this variant: 0 left",
+	});
+	expect(await variantRows(id)).toMatchObject([{ quantity: 0 }]);
+	expect(await outletQuantity(id)).toBe(1);
+});
+
+test("outlet correction sets the quantity (0 allowed) and returns the article", async () => {
+	const id = await mkArticle();
+	const a = await call("PUT", `/articles/${id}/outlet`, { quantity: 7 });
+	expect(a.status).toBe(200);
+	expect(a.body).toMatchObject({ id, outletQuantity: 7, unsortedQuantity: 0 });
+	expect(
+		(await call("PUT", `/articles/${id}/outlet`, { quantity: 0 })).body
+			.outletQuantity,
+	).toBe(0);
+	await call("PUT", `/articles/${id}/outlet`, { quantity: 3 });
+	for (const quantity of [-1, 1.5, "3", undefined])
+		expect(
+			(await call("PUT", `/articles/${id}/outlet`, { quantity })).status,
+		).toBe(400);
+	expect(await outletQuantity(id)).toBe(3);
+	expect(
+		await call("PUT", `/articles/${crypto.randomUUID()}/outlet`, {
+			quantity: 1,
+		}),
+	).toEqual({ status: 404, body: { error: "Article not found" } });
 });

@@ -21,16 +21,18 @@ const bodies = {
 		name: text,
 		sizeType,
 		locationId: z.uuid(),
-		supplierCode: z.string().trim().min(1).optional(),
-		outlet: z.boolean().optional(),
 	}),
 	entry: z.object({ quantity: qty(1) }),
-	classify: z.object({
-		size: text,
-		colorId: z.uuid(),
-		description: z.string().trim().default(""),
-		quantity: qty(1),
-	}),
+	// Either a variant or the outlet; any other shape is rejected.
+	classify: z.union([
+		z.strictObject({
+			size: text,
+			colorId: z.uuid(),
+			description: z.string().trim().default(""),
+			quantity: qty(1),
+		}),
+		z.strictObject({ outlet: z.literal(true), quantity: qty(1) }),
+	]),
 	correction: z.object({ quantity: qty(0) }),
 	location: z.object({ locationId: z.uuid() }),
 };
@@ -119,6 +121,16 @@ stockRoutes.post("/articles/:id/classify", async (c) => {
 	return c.json(
 		await s.classify(articleId, await parse(bodies.classify, c.req.raw)),
 	);
+});
+stockRoutes.post("/variants/:id/outlet", async (c) => {
+	const variantId = id(c.req.param("id"), "Variant");
+	const { quantity } = await parse(bodies.entry, c.req.raw);
+	return c.json(await s.variantToOutlet(variantId, quantity));
+});
+stockRoutes.put("/articles/:id/outlet", async (c) => {
+	const articleId = id(c.req.param("id"), "Article");
+	const { quantity } = await parse(bodies.correction, c.req.raw);
+	return c.json(await s.setOutletQuantity(articleId, quantity));
 });
 stockRoutes.put("/variants/:id/quantity", async (c) => {
 	const variantId = id(c.req.param("id"), "Variant");

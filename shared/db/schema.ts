@@ -128,10 +128,10 @@ export const articles = pgTable(
 				sql`(now() at time zone 'America/Argentina/Buenos_Aires')::date`,
 			),
 		name: text().notNull(),
-		supplierCode: text("supplier_code"),
-		outlet: boolean().notNull().default(false),
 		sizeType: text("size_type").notNull(),
 		unsortedQuantity: integer("unsorted_quantity").notNull().default(0),
+		// Units without size, color or description.
+		outletQuantity: integer("outlet_quantity").notNull().default(0),
 		// File name inside the uploads folder.
 		photo: text(),
 		locationId: uuid("location_id")
@@ -146,6 +146,7 @@ export const articles = pgTable(
 		),
 		check("articles_size_type_check", sql`${t.sizeType} in ${sizeTypes}`),
 		check("articles_unsorted_quantity_check", sql`${t.unsortedQuantity} >= 0`),
+		check("articles_outlet_quantity_check", sql`${t.outletQuantity} >= 0`),
 		unique("articles_code_unique").on(t.code),
 		uniqueIndex("articles_name_unique").on(sql`lower(trim(${t.name}))`),
 		// Target of the variants composite foreign key.

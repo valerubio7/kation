@@ -217,7 +217,7 @@ test("articles: duplicate name differing in case or surrounding spaces rejected"
 	}
 });
 
-test("articles: negative unsorted_quantity rejected, default is 0, outlet defaults false", async () => {
+test("articles: negative unsorted_quantity rejected, default is 0, outlet_quantity defaults 0 and is never negative", async () => {
 	const l = await defaultLocation();
 	await rejected(
 		"articles",
@@ -227,13 +227,20 @@ test("articles: negative unsorted_quantity rejected, default is 0, outlet defaul
 			sql`insert into articles (code, name, size_type, unsorted_quantity, location_id) values ('NEG1', ${`${P} neg`}, 'letters', -1, ${l})`,
 		like,
 	);
+	await rejected(
+		"articles",
+		CHECK,
+		"articles_outlet_quantity_check",
+		() =>
+			sql`insert into articles (code, name, size_type, outlet_quantity, location_id) values ('NEG2', ${`${P} neg2`}, 'letters', -1, ${l})`,
+		like,
+	);
 	await article("OK1", `${P} ok`);
 	const [r] =
-		await sql`select outlet, unsorted_quantity, supplier_code from articles where name = ${`${P} ok`}`;
+		await sql`select outlet_quantity, unsorted_quantity from articles where name = ${`${P} ok`}`;
 	expect(r).toEqual({
-		outlet: false,
+		outlet_quantity: 0,
 		unsorted_quantity: 0,
-		supplier_code: null,
 	} as never);
 });
 

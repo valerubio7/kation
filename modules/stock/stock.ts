@@ -202,12 +202,11 @@ const itemColumns = {
 	id: articles.id,
 	code: articles.code,
 	name: articles.name,
-	outlet: articles.outlet,
-	supplierCode: articles.supplierCode,
 	enteredOn: articles.enteredOn,
 	location: locations.name,
 	sizeType: articles.sizeType,
 	unsortedQuantity: articles.unsortedQuantity,
+	outletQuantity: articles.outletQuantity,
 	// Everything the article has: classified (its variants) plus unsorted.
 	stock: sql<number>`coalesce((select sum(${variants.quantity}) from ${variants} where ${variants.articleId} = ${articles.id}), 0)::int`,
 	photo: articles.photo,
@@ -225,12 +224,11 @@ function toItem(r: { code: string; [k: string]: unknown }) {
 		id: string;
 		code: string;
 		name: string;
-		outlet: boolean;
-		supplierCode: string | null;
 		enteredOn: string;
 		location: string;
 		sizeType: string;
 		unsortedQuantity: number;
+		outletQuantity: number;
 		stock: number;
 		photo: string | null;
 		colors: { name: string; swatch: string }[];
@@ -258,8 +256,6 @@ export async function createArticle(input: {
 	name: string;
 	sizeType: SizeType;
 	locationId: string;
-	supplierCode?: string;
-	outlet?: boolean;
 }) {
 	const code = input.code.trim().toUpperCase();
 	if (code.length > 20 || !CODE_FORMAT.test(code))
@@ -281,8 +277,6 @@ export async function createArticle(input: {
 					name: input.name,
 					sizeType: input.sizeType,
 					locationId: input.locationId,
-					supplierCode: input.supplierCode,
-					outlet: input.outlet,
 				})
 				.returning({ id: articles.id });
 			return getItem(tx, row.id);
@@ -384,16 +378,58 @@ export async function addEntry(id: string, quantity: number) {
 	return getItem(db, id);
 }
 
+// Takes units out of the unsorted quantity; the conditional update's row lock
+// serializes concurrent calls. `also` is added to the same update.
+async function takeUnsorted(
+	tx: Tx,
+	id: string,
+	quantity: number,
+	also: { outletQuantity?: SQL } = {},
+) {
+	const [moved] = await tx
+		.update(articles)
+		.set({
+			unsortedQuantity: sql`${articles.unsortedQuantity} - ${quantity}`,
+			...also,
+		})
+		.where(
+			and(
+				eq(articles.id, id),
+				sql`${articles.unsortedQuantity} >= ${quantity}`,
+			),
+		)
+		.returning({ id: articles.id });
+	if (moved) return;
+	const [{ left }] = await tx
+		.select({ left: articles.unsortedQuantity })
+		.from(articles)
+		.where(eq(articles.id, id));
+	throw new StockError(409, `Not enough unsorted units: ${left} left`);
+}
+
 export async function classify(
 	id: string,
-	input: {
-		size: string;
-		colorId: string;
-		description: string;
-		quantity: number;
-	},
+	input:
+		| { outlet: true; quantity: number }
+		| {
+				size: string;
+				colorId: string;
+				description: string;
+				quantity: number;
+		  },
 ) {
 	return db.transaction(async (tx: Tx) => {
+		if ("outlet" in input) {
+			const [exists] = await tx
+				.select({ id: articles.id })
+				.from(articles)
+				.where(eq(articles.id, id));
+			if (!exists) throw new StockError(404, "Article not found");
+			await takeUnsorted(tx, id, input.quantity, {
+				outletQuantity: sql`${articles.outletQuantity} + ${input.quantity}`,
+			});
+			return getItem(tx, id);
+		}
 		const [article] = await tx
 			.select({ sizeType: articles.sizeType })
 			.from(articles)
@@ -411,26 +447,7 @@ export async function classify(
 				400,
 				`Size ${size.name} is not a ${article.sizeType} size`,
 			);
-		// The row lock taken here serializes concurrent classifications.
-		const [moved] = await tx
-			.update(articles)
-			.set({
-				unsortedQuantity: sql`${articles.unsortedQuantity} - ${input.quantity}`,
-			})
-			.where(
-				and(
-					eq(articles.id, id),
-					sql`${articles.unsortedQuantity} >= ${input.quantity}`,
-				),
-			)
-			.returning({ id: articles.id });
-		if (!moved) {
-			const [{ left }] = await tx
-				.select({ left: articles.unsortedQuantity })
-				.from(articles)
-				.where(eq(articles.id, id));
-			throw new StockError(409, `Not enough unsorted units: ${left} left`);
-		}
+		await takeUnsorted(tx, id, input.quantity);
 		await tx.execute(sql`
 			insert into variants (article_id, size, color_id, description, size_type, quantity)
 			values (${id}, ${size.name}, ${color.id}, ${input.description}, ${size.type}, ${input.quantity})
@@ -449,6 +466,43 @@ export async function setVariantQuantity(id: string, quantity: number) {
 		.returning();
 	if (!row) throw new StockError(404, "Variant not found");
 	return row;
+}
+
+export async function variantToOutlet(id: string, quantity: number) {
+	return db.transaction(async (tx: Tx) => {
+		// The conditional update's row lock serializes concurrent moves.
+		const [moved] = await tx
+			.update(variants)
+			.set({ quantity: sql`${variants.quantity} - ${quantity}` })
+			.where(and(eq(variants.id, id), sql`${variants.quantity} >= ${quantity}`))
+			.returning({ articleId: variants.articleId });
+		if (!moved) {
+			const [v] = await tx
+				.select({ left: variants.quantity })
+				.from(variants)
+				.where(eq(variants.id, id));
+			if (!v) throw new StockError(404, "Variant not found");
+			throw new StockError(
+				409,
+				`Not enough units in this variant: ${v.left} left`,
+			);
+		}
+		await tx
+			.update(articles)
+			.set({ outletQuantity: sql`${articles.outletQuantity} + ${quantity}` })
+			.where(eq(articles.id, moved.articleId));
+		return getItem(tx, moved.articleId);
+	});
+}
+
+export async function setOutletQuantity(id: string, quantity: number) {
+	const [row] = await db
+		.update(articles)
+		.set({ outletQuantity: quantity })
+		.where(eq(articles.id, id))
+		.returning({ id: articles.id });
+	if (!row) throw new StockError(404, "Article not found");
+	return getItem(db, id);
 }
 
 export async function moveArticle(id: string, locationId: string) {

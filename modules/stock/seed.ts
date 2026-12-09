@@ -38,8 +38,7 @@ const articles: {
 	name: string;
 	sizeType: SizeType;
 	location: string;
-	supplierCode: string;
-	outlet?: boolean;
+	outlet?: number;
 	entry: number;
 	rows: Row[];
 }[] = [
@@ -48,7 +47,6 @@ const articles: {
 		name: "VESTIDO HIBISCO",
 		sizeType: "letters",
 		location: "B-3",
-		supplierCode: "LIU-883",
 		entry: 14,
 		rows: [
 			["M", "Rosa", 5],
@@ -61,7 +59,6 @@ const articles: {
 		name: "REMERA BÁSICA ALGODÓN",
 		sizeType: "letters",
 		location: "A-1",
-		supplierCode: "TEX-210",
 		entry: 60,
 		rows: [
 			["S", "Blanco", 8],
@@ -77,7 +74,6 @@ const articles: {
 		name: "JEAN MOM TIRO ALTO",
 		sizeType: "numbers",
 		location: "C-1",
-		supplierCode: "DNM-045",
 		entry: 36,
 		rows: [
 			["38", "Celeste", 6],
@@ -91,7 +87,6 @@ const articles: {
 		name: "BLUSA LINO MANGA 3/4",
 		sizeType: "letters",
 		location: "A-2",
-		supplierCode: "LIU-912",
 		entry: 24,
 		rows: [
 			["S", "Crema", 4],
@@ -105,7 +100,6 @@ const articles: {
 		name: "PAÑUELO SEDA ESTAMPADO",
 		sizeType: "single",
 		location: "B-1",
-		supplierCode: "ACC-007",
 		entry: 30,
 		rows: [
 			["ÚNICO", "Rosa viejo", 6, "estampado floral"],
@@ -118,7 +112,6 @@ const articles: {
 		name: "BUZO OVERSIZE FRISA",
 		sizeType: "letters",
 		location: "C-2",
-		supplierCode: "TEX-330",
 		entry: 20,
 		rows: [],
 	},
@@ -127,8 +120,7 @@ const articles: {
 		name: "CALZA DEPORTIVA",
 		sizeType: "letters",
 		location: "B-2",
-		supplierCode: "SPT-118",
-		outlet: true,
+		outlet: 3,
 		entry: 18,
 		rows: [
 			["M", "Negro", 7],
@@ -142,7 +134,6 @@ const articles: {
 		name: "CAMPERA DE JEAN",
 		sizeType: "letters",
 		location: "C-1",
-		supplierCode: "DNM-061",
 		entry: 12,
 		rows: [
 			["M", "Celeste", 4],
@@ -182,8 +173,6 @@ for (const a of articles) {
 		name: a.name,
 		sizeType: a.sizeType,
 		locationId: idOf(locationIds, a.location),
-		supplierCode: a.supplierCode,
-		outlet: a.outlet,
 	});
 	await s.addEntry(item.id, a.entry);
 	for (const [size, color, quantity, description = ""] of a.rows)
@@ -193,6 +182,7 @@ for (const a of articles) {
 			description,
 			quantity,
 		});
+	if (a.outlet) await s.classify(item.id, { outlet: true, quantity: a.outlet });
 }
 console.log(`Loaded ${articles.length} example articles.`);
 process.exit(0);
