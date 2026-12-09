@@ -48,13 +48,7 @@ const homeRoute = createRoute({
 	},
 });
 
-// TEMPORARY: both routes show a placeholder until their screens are designed.
-const newArticleRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/articulos/nuevo",
-	beforeLoad: requireUser,
-	component: PlaceholderScreen,
-});
+// TEMPORARY: placeholder until the article screen is designed.
 const articleRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/articulos/$id",
@@ -63,12 +57,7 @@ const articleRoute = createRoute({
 });
 
 export const router = createRouter({
-	routeTree: rootRoute.addChildren([
-		signInRoute,
-		homeRoute,
-		newArticleRoute,
-		articleRoute,
-	]),
+	routeTree: rootRoute.addChildren([signInRoute, homeRoute, articleRoute]),
 });
 
 declare module "@tanstack/react-router" {

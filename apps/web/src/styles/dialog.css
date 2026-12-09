@@ -1,0 +1,360 @@
+/* "Nuevo artículo": approved artboard 07. The card grows from the button (clip-path morph, see new-article-dialog.tsx). */
+:root {
+	--scrim: color-mix(in srgb, var(--ink) 22%, transparent);
+	--dur-in: 320ms;
+	--dur-mid: 280ms;
+	--dur-out: 220ms;
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-in: cubic-bezier(0.4, 0, 1, 1);
+	--stagger: 30ms;
+}
+.k-dlg {
+	position: fixed;
+	inset: 0;
+	z-index: 9;
+	display: grid;
+	place-items: center;
+}
+.k-dlg__scrim {
+	position: absolute;
+	inset: 0;
+	background: var(--scrim);
+}
+[data-state="open"] .k-dlg__scrim {
+	animation: k-fade var(--dur-mid) linear both;
+}
+[data-state="closed"] .k-dlg__scrim {
+	animation: k-fade var(--dur-out) linear reverse both;
+}
+@keyframes k-fade {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes k-rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+/* The morph is the card surface while it grows or shrinks; the card itself is clear then. */
+.k-dlg__mw {
+	position: absolute;
+	inset: 0;
+	display: none;
+	pointer-events: none;
+	filter: drop-shadow(var(--shadow-md));
+}
+.k-dlg__morph {
+	position: absolute;
+	inset: 0;
+	background: var(--surface-raised);
+}
+.k-dlg[data-morphing] .k-dlg__mw {
+	display: block;
+}
+.k-dlg[data-morphing] .k-dlg__card {
+	background: transparent;
+}
+.k-dlg[data-morphing] .k-dlg__cw {
+	filter: none;
+}
+.k-dlg__cw {
+	position: relative;
+	display: flex;
+	width: min(520px, calc(100% - 2 * var(--space-4)));
+	max-height: calc(100% - 2 * var(--space-4));
+	filter: drop-shadow(var(--shadow-md));
+}
+@media (max-height: 640px) {
+	.k-dlg__cw {
+		overflow-y: auto;
+	}
+}
+.k-dlg__card {
+	width: 100%;
+	background: var(--surface-raised);
+	color: var(--ink);
+	border-radius: var(--radius-lg);
+}
+.k-dlg form {
+	padding: var(--space-5);
+}
+.k-dlg__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1) var(--space-3) 0;
+}
+.k-dlg__title {
+	margin: 0;
+	font: 400 26px / 32px var(--font-display);
+}
+.k-dlg__x {
+	display: grid;
+	place-items: center;
+	width: var(--control-md);
+	height: var(--control-md);
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-pill);
+	background: none;
+	cursor: pointer;
+	transition: background-color 150ms;
+}
+.k-dlg__x:hover {
+	background: var(--surface-sunken);
+}
+.k-dlg__body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+}
+.k-dlg__foot {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-3);
+	padding-top: var(--space-5);
+}
+/* Fields fade and rise with a short stagger; closing is a quick fade. */
+[data-state="open"] .k-rv {
+	animation: k-rise var(--dur-in) var(--ease-out) both;
+	animation-delay: calc(160ms + var(--i) * var(--stagger));
+}
+[data-state="closed"] .k-rv {
+	animation: k-fade 120ms linear reverse both;
+}
+/* "Línea mínima" fields, as .k-search: just a line that thickens on focus. */
+.k-fld {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.k-fld:has(.k-lb) {
+	position: relative;
+	z-index: 7;
+}
+.k-lbl {
+	margin: 0;
+	padding: 0;
+	font: 600 14px / 20px var(--font-body);
+	color: var(--ink-muted);
+	transition: color 0.18s ease-out;
+}
+.k-fld:focus-within > .k-lbl {
+	color: var(--brand-ink);
+}
+.k-line {
+	position: relative;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
+.k-line::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 2px;
+	background: var(--line-strong);
+	pointer-events: none;
+	transition:
+		height 0.18s ease-out,
+		background-color 0.18s ease-out;
+}
+.k-line:hover::after {
+	background: var(--ink);
+}
+.k-line:focus-within::after {
+	height: 4px;
+	background: var(--brand-ink);
+}
+.k-line:has([aria-invalid="true"])::after,
+.k-line:has([aria-invalid="true"]):focus-within::after {
+	background: var(--danger);
+}
+.k-in {
+	flex: 1;
+	min-width: 0;
+	height: var(--control-md);
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	outline: 0;
+	font: 500 20px / 28px var(--font-body);
+}
+.k-in::placeholder {
+	color: var(--ink-muted);
+	opacity: 1;
+}
+.k-in--code {
+	letter-spacing: 0.5px;
+}
+.k-hint {
+	margin: 0;
+	font: 600 14px / 20px var(--font-body);
+	color: var(--ink-muted);
+}
+.k-err {
+	display: flex;
+	gap: var(--space-2);
+	align-items: flex-start;
+	margin: var(--space-1) 0 0;
+	font: 800 14px / 20px var(--font-body);
+	color: var(--danger);
+}
+.k-err:empty {
+	display: none;
+}
+.k-err .k-ic {
+	width: 20px;
+	height: 20px;
+}
+/* Formato de talle: a single line. */
+.k-sg {
+	display: inline-flex;
+	align-self: flex-start;
+	max-width: 100%;
+	padding: 2px;
+	border: 2px solid var(--line-strong);
+	border-radius: var(--radius-pill);
+}
+.k-sgo {
+	position: relative;
+	flex: none;
+}
+.k-sgo input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.k-sgo span {
+	display: flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 0 var(--space-2);
+	border-radius: var(--radius-pill);
+	font: 600 16px / 24px var(--font-body);
+	white-space: nowrap;
+	transition:
+		background-color 150ms,
+		color 150ms;
+}
+.k-sgo:hover span {
+	background: var(--surface-sunken);
+}
+.k-sgo input:checked + span {
+	background: var(--ink);
+	color: var(--surface-raised);
+}
+.k-sgo input:focus-visible + span {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+/* Ubicación combobox. */
+.k-cb {
+	position: relative;
+}
+.k-lb {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: calc(100% + var(--space-1));
+	z-index: 6;
+	max-height: 216px;
+	overflow-y: auto;
+	margin: 0;
+	padding: var(--space-2);
+	list-style: none;
+	background: var(--surface-raised);
+	border: 2px solid var(--line-strong);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-sm);
+}
+.k-lo {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--control-md);
+	padding: 0 var(--space-4);
+	border-radius: var(--radius-pill);
+	font: 800 16px / 24px var(--font-body);
+	cursor: pointer;
+}
+.k-lo .k-ic {
+	width: 20px;
+	height: 20px;
+}
+.k-lo.is-active,
+.k-lo:hover {
+	background: var(--surface-sunken);
+}
+.k-lo--none {
+	color: var(--ink-muted);
+	font-weight: 600;
+	cursor: default;
+}
+.k-lo--none:hover {
+	background: none;
+}
+/* Toast. */
+.k-toast {
+	position: fixed;
+	left: 50%;
+	bottom: var(--space-6);
+	z-index: 20;
+	display: flex;
+	gap: var(--space-3);
+	align-items: center;
+	padding: var(--space-3) var(--space-5);
+	border-radius: var(--radius-md);
+	background: var(--success-tint);
+	color: var(--success);
+	font: 800 16px / 24px var(--font-body);
+	transform: translateX(-50%);
+	animation: k-toast var(--dur-out) var(--ease-out) both;
+	pointer-events: none;
+}
+.k-toast:empty {
+	display: none;
+}
+@keyframes k-toast {
+	from {
+		opacity: 0;
+		transform: translate(-50%, 16px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-state="open"] .k-dlg__scrim,
+	[data-state="closed"] .k-dlg__scrim {
+		animation-duration: 160ms;
+	}
+	[data-state="open"] .k-rv,
+	[data-state="closed"] .k-rv {
+		animation: k-fade 160ms linear both;
+		animation-delay: 0s;
+	}
+	[data-state="closed"] .k-rv {
+		animation-direction: reverse;
+	}
+	.k-line::after,
+	.k-lbl,
+	.k-sgo span,
+	.k-dlg__x {
+		transition-duration: 0s;
+	}
+	.k-toast {
+		animation: none;
+	}
+}

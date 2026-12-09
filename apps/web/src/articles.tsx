@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "./auth";
+import { Icon } from "./icon";
+import { NewArticleDialog } from "./new-article-dialog";
 import { articleToOpen } from "./search";
 
 type Article = {
@@ -22,23 +24,6 @@ async function fetchArticles(q: string): Promise<Article[]> {
 	);
 	if (!res.ok) throw new Error(String(res.status));
 	return res.json();
-}
-
-function Icon({ children }: { children: React.ReactNode }) {
-	return (
-		<svg
-			className="k-ic"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.2"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-		>
-			{children}
-		</svg>
-	);
 }
 
 function Dots({ colors }: { colors: Article["colors"] }) {
@@ -263,13 +248,19 @@ function ViewSwitch({
 	);
 }
 
-const NewArticle = () => (
-	<Link to="/articulos/nuevo" className="k-btn k-btn--primary k-btn--row">
+const NewArticle = ({ onOpen }: { onOpen: (button: HTMLElement) => void }) => (
+	<button
+		type="button"
+		className="k-btn k-btn--primary k-btn--row"
+		data-new-article
+		aria-haspopup="dialog"
+		onClick={(e) => onOpen(e.currentTarget)}
+	>
 		<Icon>
 			<path d="M12 5v14M5 12h14" />
 		</Icon>
 		<span>Nuevo artículo</span>
-	</Link>
+	</button>
 );
 
 const AllArticles = () => (
@@ -334,6 +325,19 @@ export function ArticlesScreen({ name, q }: { name: string; q: string }) {
 		setView(v);
 	};
 
+	const [opener, setOpener] = useState<HTMLElement | null>(null);
+	const [open, setOpen] = useState(false);
+	const [toast, setToast] = useState("");
+	const openDialog = (button: HTMLElement) => {
+		setOpener(button);
+		setOpen(true);
+	};
+	useEffect(() => {
+		if (!toast) return;
+		const t = setTimeout(() => setToast(""), 3600);
+		return () => clearTimeout(t);
+	}, [toast]);
+
 	let body: React.ReactNode = null;
 	if (isError) {
 		body = (
@@ -355,7 +359,7 @@ export function ArticlesScreen({ name, q }: { name: string; q: string }) {
 					{q ? `No encontramos nada para “${q}”.` : "Todavía no hay artículos."}
 				</p>
 				<div className="k-state__acts">
-					<NewArticle />
+					<NewArticle onOpen={openDialog} />
 				</div>
 			</div>
 		);
@@ -369,7 +373,7 @@ export function ArticlesScreen({ name, q }: { name: string; q: string }) {
 					<div className="k-head__acts">
 						{q && <AllArticles />}
 						<ViewSwitch view={view} onChange={change} />
-						<NewArticle />
+						<NewArticle onOpen={openDialog} />
 					</div>
 				</div>
 				<Scroller resetKey={`${view}|${q}|${data.length}`}>
@@ -390,6 +394,25 @@ export function ArticlesScreen({ name, q }: { name: string; q: string }) {
 				<h1 className="k-sr">{q ? `Resultados para “${q}”` : "Artículos"}</h1>
 				{body}
 			</main>
+			<NewArticleDialog
+				open={open}
+				opener={opener}
+				onClose={() => setOpen(false)}
+				onCreated={(code) => {
+					setOpen(false);
+					setToast(`Artículo ${code} creado.`);
+				}}
+			/>
+			<div className="k-toast" role="status" data-on={!!toast}>
+				{toast && (
+					<>
+						<Icon>
+							<path d="M20 6 9 17l-5-5" />
+						</Icon>
+						<span>{toast}</span>
+					</>
+				)}
+			</div>
 		</div>
 	);
 }
