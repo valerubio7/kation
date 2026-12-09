@@ -29,12 +29,12 @@ Fuera de esta etapa: fotos (dependen del hosting), reservas (etapa 2), etiquetas
 
 ## Tasks
 
-| ID  | Specs           | Qué                                                                                                                          | Ruta | Commit |
-| --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
-| T1  | S1, S3-S8, S10  | Tablas: catálogos de talles, colores y ubicaciones; artículos; variantes; con sus reglas en la base                          | —    | —      |
-| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas | —    | —      |
-| T3  | S17             | Base de las pantallas: app web, login con Google, navegación (decisiones a consultar)                                        | —    | —      |
-| T4  | S2, S9-S15, S17 | Pantallas de stock: catálogos, artículos, ingreso, clasificar, corregir y mover                                              | —    | —      |
+| ID  | Specs           | Qué                                                                                                                          | Ruta   | Commit  |
+| --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ | ------- |
+| T1  | S1, S3-S8, S10  | Tablas: catálogos de talles, colores y ubicaciones; artículos; variantes; con sus reglas en la base                          | worker | 44157c9 |
+| T2  | S1-S16          | Operaciones de stock en el servidor (crear catálogos y artículos, buscar, ingreso, clasificar, corregir, mover), con pruebas | —      | —       |
+| T3  | S17             | Base de las pantallas: app web, login con Google, navegación (decisiones a consultar)                                        | —      | —       |
+| T4  | S2, S9-S15, S17 | Pantallas de stock: catálogos, artículos, ingreso, clasificar, corregir y mover                                              | —      | —       |
 
 ## Log
 
@@ -53,3 +53,4 @@ Fuera de esta etapa: fotos (dependen del hosting), reservas (etapa 2), etiquetas
 - L13 Catálogos: "los catalogos se pueden crear desde cualquier usuario no por terminal". Cualquier usuario agrega talles, colores y ubicaciones desde Kation (pantalla).
 - L14 Bultos según la operación actual (texto de la usuaria: hoy se carga el total del packing list en una "variante sin atributos" oculta; al abrir se carga cada variante y se descuenta de esa; solo se vende lo que tiene talle y color; los conteos en partes se suman; propuesta de contar, etiquetar y cargar en un solo paso). Diseño acordado: cada artículo tiene una cantidad "sin clasificar" ("pondria sin sin registrar o sin clasificar o la q suene mejor"), sin registrar bultos por separado. Etiquetas: "las variantes no tienen codigo distinto dijimos" → sin etiquetas con código de variante.
 - L15 Respuestas a la propuesta final: muestrario "nose eso se define quien crea el catalogo de ubicaciones, es subjetivo"; ingreso de mercadería "no entendi que tengo q responderte" (era una propuesta; se toma como aceptada: desde una pantalla se suma a lo sin clasificar); artículo nuevo "dale"; clasificar "dale pero nose porque decis desde el celular igual" (las pantallas sirven en celular y computadora); más de lo que había "dale"; faltantes "dale"; corregir una cantidad "dale"; cambiar de ubicación "dale"; fotos "dale" (para después).
+- L16 T1 hecho (44157c9): tablas `sizes`, `colors`, `locations`, `articles`, `variants` con sus reglas en la base (rango 1000-9999, número + año único, año calculado de la fecha de ingreso en hora argentina, nombre único sin importar mayúsculas, cantidades nunca negativas, talle del tipo del artículo, no se borra nada en uso). `bun test`: 38 pass.
