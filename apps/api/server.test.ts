@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import postgres from "postgres";
 import { nonLocalHost } from "../../shared/db/local";
+import {
+	restoreFetch,
+	signInWithGoogle as signIn,
+	stubGoogleToken,
+} from "./test-auth";
 
 // Fake values: set before the app (and so auth) is imported.
 process.env.BETTER_AUTH_SECRET = "test-secret-for-kation-0123456789abcdef";
@@ -43,57 +48,18 @@ if (!url) throw new Error("DATABASE_URL is not set");
 // These tests empty the users table.
 if (nonLocalHost(url)) throw new Error("Tests only run on a local database.");
 const sql = postgres(url);
-const b64 = (o: unknown) =>
-	Buffer.from(JSON.stringify(o)).toString("base64url");
-let claims: Record<string, unknown> = {};
-const realFetch = globalThis.fetch;
-
 beforeAll(async () => {
 	await sql`delete from users`;
-	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-		const url =
-			typeof input === "string"
-				? input
-				: input instanceof URL
-					? input.href
-					: input.url;
-		if (url === "https://oauth2.googleapis.com/token")
-			return Response.json({
-				access_token: "a",
-				token_type: "Bearer",
-				expires_in: 3600,
-				id_token: `${b64({ alg: "none" })}.${b64(claims)}.`,
-			});
-		return realFetch(input, init);
-	}) as typeof fetch;
+	stubGoogleToken();
 });
 
 afterAll(async () => {
-	globalThis.fetch = realFetch;
+	restoreFetch();
 	await sql`delete from users`;
 	await sql.end();
 });
 
-async function signInWithGoogle(c: Record<string, unknown>) {
-	claims = c;
-	const start = await app.request("/api/auth/sign-in/social", {
-		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			origin: "http://localhost:3100",
-		},
-		body: JSON.stringify({ provider: "google", callbackURL: "/" }),
-	});
-	const { url } = (await start.json()) as { url: string };
-	const state = new URL(url).searchParams.get("state");
-	const cookie = start.headers
-		.getSetCookie()
-		.map((x) => x.split(";")[0])
-		.join("; ");
-	return app.request(`/api/auth/callback/google?code=x&state=${state}`, {
-		headers: { cookie },
-	});
-}
+const signInWithGoogle = (c: Record<string, unknown>) => signIn(app, c);
 
 const counts = async () =>
 	(
