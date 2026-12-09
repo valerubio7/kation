@@ -9,6 +9,7 @@
 		"dev:web": "vite apps/web",
 		"build": "vite build apps/web",
 		"db:reset": "bun shared/db/reset.ts",
+		"db:seed": "bun modules/stock/seed.ts",
 		"user:add": "bun shared/db/add-user.ts",
 		"format": "biome check --write ."
 	},
