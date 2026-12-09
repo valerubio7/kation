@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { authClient } from "./auth";
 
@@ -99,27 +98,6 @@ export function SignInScreen({ error }: { error?: string }) {
 			>
 				{googleMark}
 				<span>{pending ? "Abriendo Google…" : "Entrar con Google"}</span>
-			</button>
-		</main>
-	);
-}
-
-// TEMPORARY: placeholder until the first protected screen is designed.
-export function HomeScreen({ name }: { name: string }) {
-	const navigate = useNavigate();
-	return (
-		<main className="k-screen">
-			<Logo />
-			<p className="k-screen__line">Entraste como {name}.</p>
-			<button
-				type="button"
-				className="k-btn k-btn--ghost"
-				onClick={async () => {
-					await authClient.signOut();
-					await navigate({ to: "/sign-in" });
-				}}
-			>
-				Salir
 			</button>
 		</main>
 	);

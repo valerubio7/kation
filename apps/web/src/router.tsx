@@ -5,12 +5,19 @@ import {
 	Outlet,
 	redirect,
 } from "@tanstack/react-router";
+import { ArticlesScreen, PlaceholderScreen } from "./articles";
 import { authClient } from "./auth";
-import { HomeScreen, SignInScreen } from "./screens";
+import { SignInScreen } from "./screens";
 
 const rootRoute = createRootRoute({ component: Outlet });
 
 const getSession = async () => (await authClient.getSession()).data;
+
+const requireUser = async () => {
+	const session = await getSession();
+	if (!session) throw redirect({ to: "/sign-in" });
+	return { user: session.user };
+};
 
 const signInRoute = createRoute({
 	getParentRoute: () => rootRoute,
@@ -28,18 +35,40 @@ const signInRoute = createRoute({
 const homeRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
-	beforeLoad: async () => {
-		const session = await getSession();
-		if (!session) throw redirect({ to: "/sign-in" });
-		return { user: session.user };
-	},
+	validateSearch: (s: Record<string, unknown>): { q?: string } =>
+		typeof s.q === "string" && s.q.trim() ? { q: s.q.trim() } : {},
+	beforeLoad: requireUser,
 	component: function Home() {
-		return <HomeScreen name={homeRoute.useRouteContext().user.name} />;
+		return (
+			<ArticlesScreen
+				name={homeRoute.useRouteContext().user.name}
+				q={homeRoute.useSearch().q ?? ""}
+			/>
+		);
 	},
 });
 
+// TEMPORARY: both routes show a placeholder until their screens are designed.
+const newArticleRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/articulos/nuevo",
+	beforeLoad: requireUser,
+	component: PlaceholderScreen,
+});
+const articleRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/articulos/$id",
+	beforeLoad: requireUser,
+	component: PlaceholderScreen,
+});
+
 export const router = createRouter({
-	routeTree: rootRoute.addChildren([signInRoute, homeRoute]),
+	routeTree: rootRoute.addChildren([
+		signInRoute,
+		homeRoute,
+		newArticleRoute,
+		articleRoute,
+	]),
 });
 
 declare module "@tanstack/react-router" {
