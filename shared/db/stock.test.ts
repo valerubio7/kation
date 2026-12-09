@@ -59,7 +59,7 @@ async function rejected(
 
 async function color(name: string) {
 	const [r] =
-		await sql`insert into colors (name) values (${name}) returning id`;
+		await sql`insert into colors (name, swatch) values (${name}, '#A1B2C3') returning id`;
 	return r?.id as string;
 }
 async function location(name: string) {
@@ -95,7 +95,34 @@ test("colors: duplicates differing only in case rejected", async () => {
 		"colors",
 		UNIQUE,
 		"colors_name_unique",
-		() => sql`insert into colors (name) values (${`${P} RED`})`,
+		() =>
+			sql`insert into colors (name, swatch) values (${`${P} RED`}, '#A1B2C3')`,
+		like,
+	);
+});
+
+test("colors: swatch must be an uppercase #RRGGBB", async () => {
+	for (const swatch of [
+		"",
+		"#a1b2c3",
+		"A1B2C3",
+		"#A1B2C",
+		"#A1B2C3D",
+		"#G1B2C3",
+	])
+		await rejected(
+			"colors",
+			CHECK,
+			"colors_swatch_format",
+			() =>
+				sql`insert into colors (name, swatch) values (${`${P} Bad`}, ${swatch})`,
+			like,
+		);
+	await rejected(
+		"colors",
+		"23502",
+		"",
+		() => sql`insert into colors (name) values (${`${P} NoSwatch`})`,
 		like,
 	);
 });

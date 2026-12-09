@@ -40,10 +40,12 @@ export const listSizes = () => SIZES;
 export const listColors = () =>
 	db.select().from(colors).orderBy(byName(colors));
 
-export async function createColor(name: string) {
+export async function createColor(name: string, swatch: string) {
+	if (!/^#[0-9a-f]{6}$/i.test(swatch))
+		throw new StockError(400, "Swatch must be a color like #A1B2C3");
 	const [row] = await db
 		.insert(colors)
-		.values({ name })
+		.values({ name, swatch: swatch.toUpperCase() })
 		.onConflictDoNothing()
 		.returning();
 	if (!row) throw new StockError(409, `Color already exists: ${name}`);
@@ -207,8 +209,12 @@ const itemColumns = {
 	sizeType: articles.sizeType,
 	unsortedQuantity: articles.unsortedQuantity,
 	// Everything the article has: classified (its variants) plus unsorted.
-	stock: sql<number>`(${articles.unsortedQuantity} + coalesce((select sum(${variants.quantity}) from ${variants} where ${variants.articleId} = ${articles.id}), 0))::int`,
+	stock: sql<number>`coalesce((select sum(${variants.quantity}) from ${variants} where ${variants.articleId} = ${articles.id}), 0)::int`,
 	photo: articles.photo,
+	// Colors with units in stock, one per color however many variants use it.
+	colors: sql<
+		{ name: string; swatch: string }[]
+	>`(select coalesce(json_agg(json_build_object('name', d.name, 'swatch', d.swatch) order by d.name), '[]'::json) from (select distinct ${colors.name} as name, ${colors.swatch} as swatch from ${variants} inner join ${colors} on ${colors.id} = ${variants.colorId} where ${variants.articleId} = ${articles.id} and ${variants.quantity} > 0) d)`,
 };
 
 function toItem(r: { code: string; [k: string]: unknown }) {
@@ -227,6 +233,7 @@ function toItem(r: { code: string; [k: string]: unknown }) {
 		unsortedQuantity: number;
 		stock: number;
 		photo: string | null;
+		colors: { name: string; swatch: string }[];
 	};
 }
 

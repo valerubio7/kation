@@ -34,6 +34,13 @@ test("seed loads the example articles once; a second run adds nothing", async ()
 	const sizes =
 		await sql`select size from variants where article_id = (select id from articles where name = 'VESTIDO HIBISCO') order by size, description`;
 	expect(sizes.map((r) => r.size)).toEqual(["L", "M", "M"]);
+	const swatches =
+		await sql`select name, swatch from colors where name in ('Negro', 'Gris melange', 'Rosa viejo') order by name`;
+	expect(swatches.map((r) => [r.name, r.swatch])).toEqual([
+		["Gris melange", "#B5B5B8"],
+		["Negro", "#1F1F24"],
+		["Rosa viejo", "#D9A5A8"],
+	]);
 	const again = await seed();
 	expect(again).toEqual({
 		code: 0,

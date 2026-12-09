@@ -73,7 +73,8 @@ async function call(method: string, path: string, body?: unknown) {
 async function catalog(table: "locations" | "colors", name: string) {
 	const [row] = await sql`select id from ${sql(table)} where name = ${name}`;
 	return (row?.id ??
-		(await call("POST", `/${table}`, { name })).body.id) as string;
+		(await call("POST", `/${table}`, { name, swatch: "#A1B2C3" })).body
+			.id) as string;
 }
 
 // An article with `quantity` units of `size`.

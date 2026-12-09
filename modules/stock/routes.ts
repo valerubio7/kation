@@ -13,6 +13,8 @@ const sizeType = z.enum(SIZE_TYPES);
 
 const bodies = {
 	named: z.object({ name: text }),
+	// A bad or missing swatch becomes "" and is rejected by the service.
+	color: z.object({ name: text, swatch: z.string().catch("") }),
 	article: z.object({
 		// Trimmed, uppercased and checked by the service.
 		code: z.string(),
@@ -81,9 +83,10 @@ stockRoutes.use("*", async (c, next) => {
 
 stockRoutes.get("/sizes", async (c) => c.json(await s.listSizes()));
 stockRoutes.get("/colors", async (c) => c.json(await s.listColors()));
-stockRoutes.post("/colors", async (c) =>
-	c.json(await s.createColor((await parse(bodies.named, c.req.raw)).name), 201),
-);
+stockRoutes.post("/colors", async (c) => {
+	const { name, swatch } = await parse(bodies.color, c.req.raw);
+	return c.json(await s.createColor(name, swatch), 201);
+});
 stockRoutes.get("/locations", async (c) => c.json(await s.listLocations()));
 stockRoutes.post("/locations", async (c) =>
 	c.json(

@@ -19,18 +19,18 @@ type Row = [
 	description?: string,
 ];
 
-const colors = [
-	"Negro",
-	"Blanco",
-	"Crema",
-	"Rosa",
-	"Rosa viejo",
-	"Azul marino",
-	"Celeste",
-	"Verde oliva",
-	"Terracota",
-	"Beige",
-	"Gris melange",
+const colors: [name: string, swatch: string][] = [
+	["Negro", "#1F1F24"],
+	["Blanco", "#FFFFFF"],
+	["Crema", "#F3E6C8"],
+	["Rosa", "#F4A6C0"],
+	["Rosa viejo", "#D9A5A8"],
+	["Azul marino", "#1B2A5C"],
+	["Celeste", "#8EC5E8"],
+	["Verde oliva", "#6B7A3A"],
+	["Terracota", "#C26A4A"],
+	["Beige", "#D8C3A0"],
+	["Gris melange", "#B5B5B8"],
 ];
 const locations = ["A-1", "A-2", "B-1", "B-2", "B-3", "C-1", "C-2"];
 const articles: {
@@ -167,8 +167,8 @@ if ((await s.listArticles()).some((a) => a.name === articles[0].name)) {
 }
 
 const haveColors = byName(await s.listColors());
-for (const name of colors)
-	if (!haveColors.has(name.toLowerCase())) await s.createColor(name);
+for (const [name, swatch] of colors)
+	if (!haveColors.has(name.toLowerCase())) await s.createColor(name, swatch);
 const haveLocations = byName(await s.listLocations());
 for (const name of locations)
 	if (!haveLocations.has(name.toLowerCase())) await s.createLocation(name);

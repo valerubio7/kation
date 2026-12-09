@@ -113,8 +113,12 @@ async function setup() {
 	const loc = (await json("POST", "/locations", { name: `${P}-loc` })).body;
 	const m = "M";
 	const l = "L";
-	const red = (await json("POST", "/colors", { name: `${P}-red` })).body;
-	const blue = (await json("POST", "/colors", { name: `${P}-blue` })).body;
+	const red = (
+		await json("POST", "/colors", { name: `${P}-red`, swatch: "#FF0000" })
+	).body;
+	const blue = (
+		await json("POST", "/colors", { name: `${P}-blue`, swatch: "#0000FF" })
+	).body;
 	const art = (
 		await json("POST", "/articles", {
 			code: "PH-1",

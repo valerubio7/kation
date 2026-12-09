@@ -85,7 +85,8 @@ const article = (name: string, loc: string, extra: object = {}) =>
 const mkLocation = async (name = `${P} Deposito`) =>
 	(await call("POST", "/locations", { name })).body.id as string;
 const mkColor = async (name = `${P} Rosa`) =>
-	(await call("POST", "/colors", { name })).body.id as string;
+	(await call("POST", "/colors", { name, swatch: "#A1B2C3" })).body
+		.id as string;
 async function mkArticle(name = `${P} Remera`, sizeType = "letters") {
 	const locationId = await mkLocation(`${P} Loc ${name}`);
 	return (
@@ -170,24 +171,97 @@ test("every stock endpoint answers 401 without a session", async () => {
 });
 
 test("colors: create trims, duplicate is case-insensitive 409, list sorted", async () => {
-	const a = await call("POST", "/colors", { name: `  ${P} Rosa ` });
+	const a = await call("POST", "/colors", {
+		name: `  ${P} Rosa `,
+		swatch: "#f4a6c0",
+	});
 	expect(a.status).toBe(201);
 	expect(a.body.name).toBe(`${P} Rosa`);
-	await call("POST", "/colors", { name: `${P} Azul` });
-	const dup = await call("POST", "/colors", { name: `${P} ROSA` });
+	expect(a.body.swatch).toBe("#F4A6C0");
+	await call("POST", "/colors", { name: `${P} Azul`, swatch: "#1B2A5C" });
+	const dup = await call("POST", "/colors", {
+		name: `${P} ROSA`,
+		swatch: "#F4A6C0",
+	});
 	expect(dup).toEqual({
 		status: 409,
 		body: { error: `Color already exists: ${P} ROSA` },
 	});
 	const mine = (await call("GET", "/colors")).body
 		.filter((c: Any) => c.name.startsWith(P))
-		.map((c: Any) => c.name);
-	expect(mine).toEqual([`${P} Azul`, `${P} Rosa`]);
+		.map((c: Any) => [c.name, c.swatch]);
+	expect(mine).toEqual([
+		[`${P} Azul`, "#1B2A5C"],
+		[`${P} Rosa`, "#F4A6C0"],
+	]);
 	expect(
 		(
 			await sql`select count(*)::int as n from colors where name like ${`${P}%`}`
 		)[0].n,
 	).toBe(2);
+});
+
+test("colors: swatch is required and must be #RRGGBB; rejected input stores nothing", async () => {
+	const error = { error: "Swatch must be a color like #A1B2C3" };
+	for (const swatch of [
+		undefined,
+		"",
+		"F4A6C0",
+		"#F4A6C",
+		"#F4A6C0F",
+		"#G4A6C0",
+		5,
+	])
+		expect([
+			swatch,
+			await call("POST", "/colors", { name: `${P} Bad`, swatch }),
+		]).toEqual([swatch, { status: 400, body: error }]);
+	expect(
+		(
+			await sql`select count(*)::int as n from colors where name = ${`${P} Bad`}`
+		)[0].n,
+	).toBe(0);
+});
+
+test("article list and search items carry the colors of variants with stock, by name", async () => {
+	const id = await mkArticle();
+	const rosa = await mkColor(`${P} Rosa`);
+	const azul = await mkColor(`${P} Azul`);
+	const gone = await mkColor(`${P} Gone`);
+	await call("POST", `/articles/${id}/entries`, { quantity: 10 });
+	for (const [sz, co, d] of [
+		["S", rosa, ""],
+		["M", rosa, "lisa"],
+		["M", azul, ""],
+		["L", gone, ""],
+	])
+		await call("POST", `/articles/${id}/classify`, {
+			size: sz,
+			colorId: co,
+			description: d,
+			quantity: 1,
+		});
+	const [{ id: goneVariant }] =
+		await sql`select id from variants where article_id = ${id} and size = 'L'`;
+	await call("PUT", `/variants/${goneVariant}/quantity`, { quantity: 0 });
+	const expected = [
+		{ name: `${P} Azul`, swatch: "#A1B2C3" },
+		{ name: `${P} Rosa`, swatch: "#A1B2C3" },
+	];
+	const listed = (await call("GET", "/articles")).body.find(
+		(x: Any) => x.id === id,
+	);
+	expect(listed.colors).toEqual(expected);
+	const found = await call(
+		"GET",
+		`/articles?q=${encodeURIComponent(listed.name)}`,
+	);
+	expect(found.body.map((x: Any) => x.colors)).toEqual([expected]);
+	const none = await mkArticle(`${P} Sin stock`);
+	expect(
+		(await call("GET", "/articles")).body.find((x: Any) => x.id === none)
+			.colors,
+	).toEqual([]);
 });
 
 test("locations: create trims, duplicate is case-insensitive 409, list sorted", async () => {
@@ -233,6 +307,7 @@ test("articles: code is stored uppercase, response shape and defaults", async ()
 		unsortedQuantity: 0,
 		stock: 0,
 		photo: null,
+		colors: [],
 	});
 	expect(a.body.enteredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 	expect(
@@ -430,7 +505,7 @@ test("without q, lists every article, newest first", async () => {
 	expect([a.status, b.status]).toEqual([201, 201]);
 });
 
-test("an article's stock is everything it has: classified plus unsorted", async () => {
+test("an article's stock counts only classified units, not unsorted ones", async () => {
 	const id = await mkArticle();
 	const m = "M";
 	const rosa = await mkColor();
@@ -449,14 +524,14 @@ test("an article's stock is everything it has: classified plus unsorted", async 
 	const listed = (await call("GET", "/articles")).body.find(
 		(x: Any) => x.id === id,
 	);
-	expect([listed.unsortedQuantity, listed.stock]).toEqual([5, 10]);
+	expect([listed.unsortedQuantity, listed.stock]).toEqual([5, 5]);
 	const detail = (await call("GET", `/articles/${id}`)).body;
-	expect([detail.unsortedQuantity, detail.stock]).toEqual([5, 10]);
+	expect([detail.unsortedQuantity, detail.stock]).toEqual([5, 5]);
 	const rows = await call(
 		"GET",
 		`/articles?q=${encodeURIComponent(listed.name)}`,
 	);
-	expect(rows.body.map((x: Any) => x.stock)).toEqual([10]);
+	expect(rows.body.map((x: Any) => x.stock)).toEqual([5]);
 });
 
 test("article detail lists variants sorted by size, color, description; unknown ids are 404", async () => {
@@ -555,7 +630,10 @@ test("a total past the integer limit is 400 and changes nothing", async () => {
 });
 
 test("a NUL character in text is 400 and creates nothing", async () => {
-	const r = await call("POST", "/colors", { name: `${P} a\u0000b` });
+	const r = await call("POST", "/colors", {
+		name: `${P} a\u0000b`,
+		swatch: "#F4A6C0",
+	});
 	expect(r).toEqual({ status: 400, body: { error: "Invalid characters" } });
 	const q = await call("GET", "/articles?q=a%00b");
 	expect(q).toEqual({ status: 400, body: { error: "Invalid characters" } });

@@ -97,9 +97,14 @@ export const colors = pgTable(
 	{
 		id: uuid().primaryKey().defaultRandom(),
 		name: text().notNull(),
+		// Uppercase #RRGGBB, shown as a dot next to the color name.
+		swatch: text().notNull(),
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
-	(t) => [uniqueIndex("colors_name_unique").on(sql`lower(${t.name})`)],
+	(t) => [
+		uniqueIndex("colors_name_unique").on(sql`lower(${t.name})`),
+		check("colors_swatch_format", sql`${t.swatch} ~ '^#[0-9A-F]{6}$'`),
+	],
 );
 
 export const locations = pgTable(
