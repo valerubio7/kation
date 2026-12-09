@@ -22,7 +22,7 @@ Cada spec cita la decisión del Log que la origina.
 - S12 Clasificar: pasa la cantidad indicada (1 o más, L19) de sin clasificar a su variante (talle + color + descripción); las cargas suman, nunca reemplazan (L14, L15: "dale").
 - S13 No se puede clasificar más de lo que hay sin clasificar (L15: "dale").
 - S14 Faltantes: lo que queda sin clasificar se ve en el artículo (L15: "dale").
-- S19 Stock del artículo = todo lo que hay: clasificado (suma del stock de sus variantes) + sin clasificar. La lista de artículos muestra solo el stock; el desglose clasificado / sin clasificar se ve dentro del artículo. "Disponible" queda reservado para clasificado menos reservado en pedidos (etapa 2) (L44).
+- S19 Stock del artículo = suma del stock de sus variantes (solo lo clasificado; lo sin clasificar no se suma): "la columna tiene q mostrar el la suma lo clasificado por ahora" (L58). La lista de artículos no lo muestra (L59). Reemplaza la versión anterior de S19, escrita por otra sesión, que sumaba lo sin clasificar.
 - S15 Corregir el stock de una variante con lo contado (L15: "dale"). Cambiar la ubicación de un artículo (L15, L17).
 - S16 Solo se vende lo que está en stock con talle y color; lo sin clasificar nunca se ofrece (L14).
 - S17 Las pantallas funcionan en celular y en computadora (L15).
