@@ -99,8 +99,7 @@ stockRoutes.post("/articles", async (c) =>
 );
 stockRoutes.get("/articles", async (c) => {
 	const q = (c.req.query("q") ?? "").trim();
-	if (!q) throw new s.StockError(400, "q: must not be empty");
-	return c.json(await s.searchArticles(q));
+	return c.json(q ? await s.searchArticles(q) : await s.listArticles());
 });
 stockRoutes.get("/articles/:id", async (c) =>
 	c.json(await s.getArticle(id(c.req.param("id"), "Article"))),

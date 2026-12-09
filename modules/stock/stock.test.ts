@@ -216,6 +216,7 @@ test("articles: consecutive numbers with code NNNN-YY, shape and defaults", asyn
 		supplierCode: "SUP-1",
 		enteredOn: a.body.enteredOn,
 		location: `${P} Deposito`,
+		sizeType: "letters",
 		unsortedQuantity: 0,
 	});
 	expect(a.body.enteredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -337,6 +338,7 @@ test("search by 4 digits returns one per year, newest first; by name is contains
 		supplierCode: null,
 		enteredOn: "2020-03-03",
 		location: `${P} Deposito`,
+		sizeType: "letters",
 		unsortedQuantity: 0,
 	});
 	const byName = await call(
@@ -379,13 +381,28 @@ test("search accepts the full code and, with 4 digits, also matches names", asyn
 	).toEqual([]);
 });
 
-test("search with an empty q is 400", async () => {
+test("without q, lists every article, newest first", async () => {
+	const loc = await mkLocation();
+	const a = await call("POST", "/articles", {
+		name: `${P} Primero`,
+		sizeType: "letters",
+		locationId: loc,
+	});
+	const b = await call("POST", "/articles", {
+		name: `${P} Segundo`,
+		sizeType: "letters",
+		locationId: loc,
+	});
+	await sql`insert into articles (number, name, size_type, location_id, entered_on) values (9998, ${`${P} Viejo`}, 'letters', ${loc}, '2020-03-03')`;
 	for (const p of ["/articles", "/articles?q=", "/articles?q=%20"]) {
-		expect(await call("GET", p)).toEqual({
-			status: 400,
-			body: { error: "q: must not be empty" },
-		});
+		const r = await call("GET", p);
+		expect(r.status).toBe(200);
+		const mine = r.body
+			.filter((x: Any) => x.name.startsWith(P))
+			.map((x: Any) => x.name);
+		expect(mine).toEqual([`${P} Segundo`, `${P} Primero`, `${P} Viejo`]);
 	}
+	expect([a.status, b.status]).toEqual([201, 201]);
 });
 
 test("article detail lists stock sorted by size, color, description; unknown ids are 404", async () => {

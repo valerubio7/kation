@@ -85,6 +85,7 @@ const itemColumns = {
 	supplierCode: articles.supplierCode,
 	enteredOn: articles.enteredOn,
 	location: locations.name,
+	sizeType: articles.sizeType,
 	unsortedQuantity: articles.unsortedQuantity,
 };
 
@@ -101,6 +102,7 @@ function toItem(r: { number: number; year: number; [k: string]: unknown }) {
 		supplierCode: string | null;
 		enteredOn: string;
 		location: string;
+		sizeType: string;
 		unsortedQuantity: number;
 	};
 }
@@ -162,6 +164,14 @@ export async function createArticle(input: {
 			throw new StockError(409, `Article name already exists: ${input.name}`);
 		throw e;
 	}
+}
+
+export async function listArticles() {
+	const rows = await selectItems(db).orderBy(
+		desc(articles.year),
+		desc(articles.number),
+	);
+	return rows.map(toItem);
 }
 
 export async function searchArticles(q: string) {
