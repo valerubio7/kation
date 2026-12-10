@@ -2,14 +2,18 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
 	type ArticleDetail,
 	type Classified,
+	type ClassifyMode,
 	type Color,
 	classifyErrorMessage,
+	defaultClassifyMode,
 	ENTRY_ERROR,
+	existingError,
 	quantityError,
 	type Size,
 	stepQuantity,
 } from "./article";
 import { ColorField } from "./color-field";
+import { textColorFor } from "./color-wheel";
 import { FieldError, post, rise } from "./form";
 import { GrowDialog } from "./grow-dialog";
 import { Icon } from "./icon";
@@ -106,7 +110,15 @@ export function QuantityField({
 	);
 }
 
-type Errors = Partial<Record<"qty" | "size" | "color" | "form", string>>;
+type Errors = Partial<
+	Record<"qty" | "size" | "color" | "variant" | "form", string>
+>;
+
+const MODES: [ClassifyMode, string][] = [
+	["existing", "Existente"],
+	["normal", "Nueva"],
+	["outlet", "Outlet"],
+];
 
 function ClassifyForm({
 	article,
@@ -127,7 +139,11 @@ function ClassifyForm({
 }) {
 	const id = useId();
 	const un = article.unsortedQuantity;
-	const [mode, setMode] = useState<"normal" | "outlet">("normal");
+	const defaultMode = defaultClassifyMode(article.variants.length);
+	const [mode, setMode] = useState<ClassifyMode>(() =>
+		defaultClassifyMode(article.variants.length),
+	);
+	const [variantId, setVariantId] = useState("");
 	const [qty, setQty] = useState("1");
 	const [size, setSize] = useState("");
 	const [colorId, setColorId] = useState("");
@@ -136,6 +152,7 @@ function ClassifyForm({
 	const [desc, setDesc] = useState("");
 	const [errors, setErrors] = useState<Errors>({});
 	const [busy, setBusy] = useState(false);
+	const variantRef = useRef<HTMLFieldSetElement>(null);
 	const sizeRef = useRef<HTMLFieldSetElement>(null);
 	const colorRef = useRef<HTMLFieldSetElement>(null);
 	const qtyId = `${id}-qty`;
@@ -143,20 +160,32 @@ function ClassifyForm({
 		setErrors((e) => ({ ...e, [k]: undefined }));
 
 	useEffect(() => {
-		onDirty(!!(size || colorId || desc || qty !== "1" || mode !== "normal"));
-	}, [size, colorId, desc, qty, mode, onDirty]);
+		onDirty(
+			!!(
+				variantId ||
+				size ||
+				colorId ||
+				desc ||
+				qty !== "1" ||
+				mode !== defaultMode
+			),
+		);
+	}, [variantId, size, colorId, desc, qty, mode, defaultMode, onDirty]);
 
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
 		if (busy) return;
 		const normal = mode === "normal";
+		const existing = mode === "existing";
 		const found: Errors = {
+			variant: existing ? existingError(variantId) : undefined,
 			qty: quantityError(qty, 1, un),
 			size: normal && !size ? "Elegí un talle." : undefined,
 			color: normal && !selected ? "Elegí un color." : undefined,
 		};
 		setErrors(found);
 		const first = [
+			[found.variant, variantRef.current?.querySelector("input")],
 			[found.qty, document.getElementById(qtyId)],
 			[found.size, sizeRef.current?.querySelector("input")],
 			[found.color, colorRef.current?.querySelector("[role=listbox]")],
@@ -164,9 +193,17 @@ function ClassifyForm({
 		if (first) return (first[1] as HTMLElement | null)?.focus();
 		const quantity = Number(qty);
 		const color = colors.find((c) => c.id === selected);
-		const body = normal
-			? { size, colorId: selected, description: desc.trim(), quantity }
-			: { outlet: true, quantity };
+		const picked = article.variants.find((v) => v.id === variantId);
+		const body = picked
+			? {
+					size: picked.size,
+					colorId: picked.colorId,
+					description: picked.description,
+					quantity,
+				}
+			: normal
+				? { size, colorId: selected, description: desc.trim(), quantity }
+				: { outlet: true, quantity };
 		setBusy(true);
 		busyRef.current = true;
 		const r = await post<{ error?: string }>(
@@ -177,14 +214,29 @@ function ClassifyForm({
 		setBusy(false);
 		if (r.ok)
 			return onDone(
-				normal && color
-					? { quantity, size, color: color.name, description: desc.trim() }
-					: { outlet: true, quantity },
+				picked
+					? {
+							quantity,
+							size: picked.size,
+							color: picked.color,
+							description: picked.description,
+						}
+					: normal && color
+						? { quantity, size, color: color.name, description: desc.trim() }
+						: { outlet: true, quantity },
 			);
 		const message = classifyErrorMessage(r.status, r.data.error ?? "");
 		setErrors(r.status === 409 ? { qty: message } : { form: message });
 	}
 
+	const hasVariants = article.variants.length > 0;
+	const sizeOrder = sizes.map((s) => s.name);
+	const variantCards = [...article.variants].sort(
+		(a, b) =>
+			sizeOrder.indexOf(a.size) - sizeOrder.indexOf(b.size) ||
+			a.color.localeCompare(b.color) ||
+			a.description.localeCompare(b.description),
+	);
 	const chosen = sizes.find((s) => s.name === size);
 	return (
 		<form noValidate onSubmit={submit}>
@@ -198,19 +250,86 @@ function ClassifyForm({
 				<fieldset className="k-fld k-rv" style={rise(1)}>
 					<legend className="k-sr">Tipo de clasificación</legend>
 					<div className="k-sg">
-						{(["normal", "outlet"] as const).map((m) => (
+						{MODES.map(([m, label]) => (
 							<label className="k-sgo" key={m}>
 								<input
 									type="radio"
 									name={`${id}-mode`}
 									checked={mode === m}
+									disabled={m === "existing" && !hasVariants}
+									aria-describedby={
+										m === "existing" && !hasVariants ? `${id}-why` : undefined
+									}
 									onChange={() => setMode(m)}
 								/>
-								<span>{m === "normal" ? "Normal" : "Outlet"}</span>
+								<span>{label}</span>
 							</label>
 						))}
 					</div>
+					{!hasVariants && (
+						<p className="k-why" id={`${id}-why`}>
+							<Icon>
+								<rect x="5" y="11" width="14" height="10" rx="2" />
+								<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+							</Icon>
+							<span>
+								Existente no está disponible: este artículo todavía no tiene
+								variantes. Creá la primera en Nueva.
+							</span>
+						</p>
+					)}
 				</fieldset>
+				{mode === "existing" && (
+					<fieldset
+						ref={variantRef}
+						className="k-fld k-rv"
+						style={rise(2)}
+						aria-describedby={`${id}-variant-e`}
+					>
+						<legend className="k-lbl">
+							Variante{" "}
+							<span className="k-opt">(las que ya tiene el artículo)</span>
+						</legend>
+						<div className="k-vg">
+							{variantCards.map((v) => {
+								const swatch = colors.find((c) => c.id === v.colorId)?.swatch;
+								return (
+									<label className="k-vc" key={v.id}>
+										<input
+											type="radio"
+											name={`${id}-variant`}
+											checked={variantId === v.id}
+											aria-invalid={!!errors.variant}
+											onChange={() => {
+												setVariantId(v.id);
+												clear("variant");
+											}}
+										/>
+										<span
+											className="k-vc__sw"
+											style={
+												{
+													"--c": swatch,
+													color: swatch
+														? `var(--${textColorFor(swatch)})`
+														: undefined,
+												} as React.CSSProperties
+											}
+										>
+											{v.size}
+										</span>
+										<span className="k-vc__n">{v.color}</span>
+										<span className="k-vc__d">{v.description}</span>
+										<span className="k-vc__q">
+											<b>{v.quantity}</b> a la venta
+										</span>
+									</label>
+								);
+							})}
+						</div>
+						<FieldError id={`${id}-variant-e`} message={errors.variant} />
+					</fieldset>
+				)}
 				<div className="k-g2 k-g2--end">
 					<QuantityField
 						id={qtyId}
@@ -229,7 +348,7 @@ function ClassifyForm({
 							clear("qty");
 						}}
 					/>
-					{mode === "normal" ? (
+					{mode === "existing" ? null : mode === "normal" ? (
 						<div className="k-fld k-rv" style={rise(2)}>
 							<label className="k-lbl" htmlFor={`${id}-desc`}>
 								Descripción <span className="k-opt">(opcional)</span>

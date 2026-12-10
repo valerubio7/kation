@@ -3,6 +3,7 @@ export type Variant = {
 	id: string;
 	size: string;
 	sizeEquivalents: string[];
+	colorId: string;
 	color: string;
 	description: string;
 	quantity: number;
@@ -109,6 +110,14 @@ export function classifyErrorMessage(status: number, error: string) {
 		return `No hay suficientes sin clasificar: quedan ${left}.`;
 	return "No pudimos clasificar. Probá de nuevo.";
 }
+
+export type ClassifyMode = "existing" | "normal" | "outlet";
+
+export const defaultClassifyMode = (variantCount: number): ClassifyMode =>
+	variantCount > 0 ? "existing" : "normal";
+
+export const existingError = (variantId: string) =>
+	variantId ? undefined : "Elegí una variante.";
 
 export const ENTRY_ERROR = "No pudimos cargar el ingreso. Probá de nuevo.";
 

@@ -300,6 +300,7 @@ export async function getArticle(id: string) {
 		.select({
 			id: variants.id,
 			size: variants.size,
+			colorId: variants.colorId,
 			color: colors.name,
 			description: variants.description,
 			quantity: variants.quantity,

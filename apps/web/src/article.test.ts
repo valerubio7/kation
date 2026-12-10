@@ -3,7 +3,9 @@ import {
 	clampQuantity,
 	classifiedMessage,
 	classifyErrorMessage,
+	defaultClassifyMode,
 	equivalentsText,
+	existingError,
 	formatDate,
 	groupVariants,
 	PHOTO_TYPE_MESSAGE,
@@ -25,6 +27,7 @@ const v = (
 	id,
 	size,
 	sizeEquivalents: [],
+	colorId: color,
 	color,
 	description,
 	quantity,
@@ -160,4 +163,14 @@ test("toasts after classifying", () => {
 
 test("dates read dd/mm/aaaa", () => {
 	expect(formatDate("2026-11-25")).toBe("25/11/2026");
+});
+
+test("classify opens in Existente when the article has variants, else in Nueva", () => {
+	expect(defaultClassifyMode(1)).toBe("existing");
+	expect(defaultClassifyMode(0)).toBe("normal");
+});
+
+test("existing mode needs a chosen variant", () => {
+	expect(existingError("")).toBe("Elegí una variante.");
+	expect(existingError("abc")).toBeUndefined();
 });

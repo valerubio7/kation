@@ -575,6 +575,7 @@ test("article detail lists variants sorted by size, color, description; unknown 
 	expect(r.body.variants.map(({ id: _i, ...x }: Any) => x)).toEqual([
 		{
 			size: "M",
+			colorId: azul,
 			color: `${P} Azul`,
 			description: "a",
 			quantity: 1,
@@ -583,6 +584,7 @@ test("article detail lists variants sorted by size, color, description; unknown 
 		},
 		{
 			size: "M",
+			colorId: azul,
 			color: `${P} Azul`,
 			description: "b",
 			quantity: 1,
@@ -591,6 +593,7 @@ test("article detail lists variants sorted by size, color, description; unknown 
 		},
 		{
 			size: "M",
+			colorId: rosa,
 			color: `${P} Rosa`,
 			description: "lisa",
 			quantity: 1,
@@ -599,6 +602,7 @@ test("article detail lists variants sorted by size, color, description; unknown 
 		},
 		{
 			size: "S",
+			colorId: rosa,
 			color: `${P} Rosa`,
 			description: "",
 			quantity: 1,
@@ -1039,4 +1043,29 @@ test("outlet correction sets the quantity (0 allowed) and returns the article", 
 			quantity: 1,
 		}),
 	).toEqual({ status: 404, body: { error: "Article not found" } });
+});
+
+test("article detail carries each variant's colorId; classifying with it adds to the same variant", async () => {
+	const id = await mkArticle();
+	const rosa = await mkColor();
+	await call("POST", `/articles/${id}/entries`, { quantity: 10 });
+	await call("POST", `/articles/${id}/classify`, {
+		size: "M",
+		colorId: rosa,
+		description: "Floral",
+		quantity: 4,
+	});
+	const [v] = (await call("GET", `/articles/${id}`)).body.variants;
+	expect(v.colorId).toBe(rosa);
+	const r = await call("POST", `/articles/${id}/classify`, {
+		size: v.size,
+		colorId: v.colorId,
+		description: v.description,
+		quantity: 3,
+	});
+	expect(r.status).toBe(200);
+	const after = (await call("GET", `/articles/${id}`)).body.variants;
+	expect(after).toHaveLength(1);
+	expect(after[0]).toMatchObject({ id: v.id, quantity: 7 });
+	expect(await unsorted(id)).toBe(3);
 });
