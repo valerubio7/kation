@@ -117,35 +117,6 @@ async function withNewPhoto(
 	if (old) await removeFile(old);
 }
 
-export async function setArticlePhoto(id: string, bytes: Uint8Array) {
-	await withNewPhoto(bytes, async (file, tx) => {
-		const [row] = await tx
-			.select({ photo: articles.photo })
-			.from(articles)
-			.where(eq(articles.id, id))
-			.for("update");
-		if (!row) throw new StockError(404, "Article not found");
-		await tx.update(articles).set({ photo: file }).where(eq(articles.id, id));
-		return row.photo;
-	});
-	return getItem(db, id);
-}
-
-export async function removeArticlePhoto(id: string) {
-	const old = await db.transaction(async (tx: Tx) => {
-		const [row] = await tx
-			.select({ photo: articles.photo })
-			.from(articles)
-			.where(eq(articles.id, id))
-			.for("update");
-		if (!row) throw new StockError(404, "Article not found");
-		await tx.update(articles).set({ photo: null }).where(eq(articles.id, id));
-		return row.photo;
-	});
-	if (old) await removeFile(old);
-	return getItem(db, id);
-}
-
 export async function setColorPhoto(
 	id: string,
 	colorId: string,
@@ -209,7 +180,10 @@ const itemColumns = {
 	outletQuantity: articles.outletQuantity,
 	// Everything the article has: classified (its variants) plus unsorted.
 	stock: sql<number>`coalesce((select sum(${variants.quantity}) from ${variants} where ${variants.articleId} = ${articles.id}), 0)::int`,
-	photo: articles.photo,
+	// First color photo uploaded.
+	photo: sql<
+		string | null
+	>`(select ${colorPhotos.photo} from ${colorPhotos} where ${colorPhotos.articleId} = ${articles.id} order by ${colorPhotos.createdAt}, ${colorPhotos.id} limit 1)`,
 	// Colors with units in stock, one per color however many variants use it.
 	colors: sql<
 		{ name: string; swatch: string }[]

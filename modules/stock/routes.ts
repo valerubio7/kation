@@ -161,14 +161,6 @@ async function photoForm(req: Request) {
 	return { form, bytes: new Uint8Array(await photo.arrayBuffer()) };
 }
 
-stockRoutes.put("/articles/:id/photo", photoLimit, async (c) => {
-	const articleId = id(c.req.param("id"), "Article");
-	const { bytes } = await photoForm(c.req.raw);
-	return c.json(await s.setArticlePhoto(articleId, bytes));
-});
-stockRoutes.delete("/articles/:id/photo", async (c) =>
-	c.json(await s.removeArticlePhoto(id(c.req.param("id"), "Article"))),
-);
 stockRoutes.put("/articles/:id/color-photos", photoLimit, async (c) => {
 	const articleId = id(c.req.param("id"), "Article");
 	const { form, bytes } = await photoForm(c.req.raw);

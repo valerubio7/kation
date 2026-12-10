@@ -132,8 +132,6 @@ export const articles = pgTable(
 		unsortedQuantity: integer("unsorted_quantity").notNull().default(0),
 		// Units without size, color or description.
 		outletQuantity: integer("outlet_quantity").notNull().default(0),
-		// File name inside the uploads folder.
-		photo: text(),
 		locationId: uuid("location_id")
 			.notNull()
 			.references(() => locations.id, { onDelete: "restrict" }),

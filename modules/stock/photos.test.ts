@@ -148,8 +148,6 @@ const fileOf = (photoUrl: string) => photoUrl.split("/").pop() as string;
 test("every new route needs a session", async () => {
 	const id = "00000000-0000-4000-8000-000000000000";
 	const calls: [string, string][] = [
-		["PUT", `/articles/${id}/photo`],
-		["DELETE", `/articles/${id}/photo`],
 		["PUT", `/articles/${id}/color-photos`],
 		["DELETE", `/articles/${id}/color-photos/${id}`],
 		["GET", `/photos/${id}.png`],
@@ -160,82 +158,89 @@ test("every new route needs a session", async () => {
 	}
 });
 
-test("article photo: upload, serve, replace, delete", async () => {
-	const { art } = await setup();
+test("list and detail photo is the first color photo", async () => {
+	const { art, red, blue } = await setup();
+	const listed = async () =>
+		(await json("GET", "/articles")).body.find((x: Any) => x.id === art.id);
+	const searched = async () =>
+		(await json("GET", `/articles?q=${P}`)).body.find(
+			(x: Any) => x.id === art.id,
+		);
 	expect(art.photo).toBeNull();
-	for (const [bytes, type, ext] of [
-		[PNG, "image/png", "png"],
-		[JPG, "image/jpeg", "jpg"],
-		[WEBP, "image/webp", "webp"],
-	] as const) {
-		// The client content-type and name are ignored: only the bytes count.
-		const up = await form("PUT", `/articles/${art.id}/photo`, {
-			photo: blob(bytes, "application/octet-stream"),
+	expect((await listed()).photo).toBeNull();
+	const put = (colorId: string, bytes: Uint8Array) =>
+		form("PUT", `/articles/${art.id}/color-photos`, {
+			colorId,
+			description: "stripes",
+			photo: blob(bytes),
 		});
-		expect(up.status).toBe(200);
-		expect(up.body.id).toBe(art.id);
-		expect(up.body.photo).toMatch(
-			new RegExp(`^/api/stock/photos/[0-9a-f-]{36}\\.${ext}$`),
-		);
-		const name = fileOf(up.body.photo);
-		expect(existsSync(join(uploads, name))).toBe(true);
-		// Replacing deletes the previous file.
-		expect(files()).toEqual([name]);
-		const res = await app.request(up.body.photo, { headers: { cookie } });
-		expect(res.status).toBe(200);
-		expect(res.headers.get("content-type")).toBe(type);
-		expect(res.headers.get("cache-control")).toBe(
-			"private, max-age=31536000, immutable",
-		);
-		expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
-		const detail = await json("GET", `/articles/${art.id}`);
-		expect(detail.body.photo).toBe(up.body.photo);
+	const first = (await put(red.id, PNG)).body.colorPhotos[0];
+	const both = (await put(blue.id, JPG)).body.colorPhotos;
+	const second = both.find((p: Any) => p.id !== first.id);
+	expect((await listed()).photo).toBe(first.photo);
+	expect((await searched()).photo).toBe(first.photo);
+	expect((await json("GET", `/articles/${art.id}`)).body.photo).toBe(
+		first.photo,
+	);
+	await json("DELETE", `/articles/${art.id}/color-photos/${first.id}`);
+	expect((await listed()).photo).toBe(second.photo);
+	await json("DELETE", `/articles/${art.id}/color-photos/${second.id}`);
+	expect((await listed()).photo).toBeNull();
+});
+
+test("the article's own photo routes are gone", async () => {
+	const { art } = await setup();
+	for (const method of ["PUT", "DELETE"]) {
+		const res = await app.request(`/api/stock/articles/${art.id}/photo`, {
+			method,
+			headers: { cookie },
+		});
+		expect(res.status).toBe(404);
 	}
-	const del = await json("DELETE", `/articles/${art.id}/photo`);
-	expect(del.status).toBe(200);
-	expect(del.body.photo).toBeNull();
-	expect(files()).toEqual([]);
-	// Idempotent.
-	const again = await json("DELETE", `/articles/${art.id}/photo`);
-	expect(again.status).toBe(200);
-	expect(again.body.photo).toBeNull();
 });
 
 test("rejects bad uploads and writes nothing", async () => {
-	const { art } = await setup();
-	const text = await form("PUT", `/articles/${art.id}/photo`, {
+	const { art, red } = await setup();
+	const text = await form("PUT", `/articles/${art.id}/color-photos`, {
+		colorId: red.id,
 		photo: new Blob(["not an image"], { type: "image/png" }),
 	});
 	expect(text.status).toBe(400);
 	expect(text.body.error).toBe("Photo must be a JPG, PNG or WebP image");
 	const big = new Uint8Array(10 * 1024 * 1024 + 1);
 	big.set(PNG);
-	const huge = await form("PUT", `/articles/${art.id}/photo`, {
+	const huge = await form("PUT", `/articles/${art.id}/color-photos`, {
+		colorId: red.id,
 		photo: blob(big),
 	});
 	expect(huge.status).toBe(413);
 	expect(huge.body.error).toBe("Photo is larger than 10 MB");
 	// Far over the limit: refused at the door, same answer.
-	const way = await form("PUT", `/articles/${art.id}/photo`, {
+	const way = await form("PUT", `/articles/${art.id}/color-photos`, {
+		colorId: red.id,
 		photo: blob(new Uint8Array(12 * 1024 * 1024)),
 	});
 	expect(way).toEqual({
 		status: 413,
 		body: { error: "Photo is larger than 10 MB" },
 	});
-	const missing = await form("PUT", `/articles/${art.id}/photo`, {});
+	const missing = await form("PUT", `/articles/${art.id}/color-photos`, {
+		colorId: red.id,
+	});
 	expect(missing.status).toBe(400);
-	const notForm = await json("PUT", `/articles/${art.id}/photo`, {});
+	const notForm = await json("PUT", `/articles/${art.id}/color-photos`, {});
 	expect(notForm.status).toBe(400);
 	const unknown = await form(
 		"PUT",
-		"/articles/00000000-0000-4000-8000-000000000000/photo",
-		{ photo: blob(PNG) },
+		"/articles/00000000-0000-4000-8000-000000000000/color-photos",
+		{ colorId: red.id, photo: blob(PNG) },
 	);
 	expect(unknown.status).toBe(404);
 	expect(unknown.body.error).toBe("Article not found");
 	expect(files()).toEqual([]);
-	expect((await json("GET", `/articles/${art.id}`)).body.photo).toBeNull();
+	expect((await json("GET", `/articles/${art.id}`)).body.colorPhotos).toEqual(
+		[],
+	);
 });
 
 test("color photos: upsert, variants, detail, delete", async () => {
