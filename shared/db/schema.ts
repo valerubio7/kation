@@ -27,11 +27,17 @@ export const users = pgTable(
 		email: text().notNull().unique(),
 		emailVerified: boolean("email_verified").notNull().default(false),
 		image: text(),
+		// WhatsApp number in international digits (5491112345678): the sender
+		// of a WhatsApp message is matched against it.
+		phone: text().unique(),
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 		updatedAt: timestamptz("updated_at").notNull().defaultNow(),
 	},
-	// Better Auth looks emails up in lowercase.
-	(t) => [check("users_email_lowercase", sql`${t.email} = lower(${t.email})`)],
+	(t) => [
+		// Better Auth looks emails up in lowercase.
+		check("users_email_lowercase", sql`${t.email} = lower(${t.email})`),
+		check("users_phone_digits", sql`${t.phone} ~ '^[0-9]{10,15}$'`),
+	],
 );
 
 export const sessions = pgTable(

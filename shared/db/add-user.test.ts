@@ -38,7 +38,7 @@ test.each([[[]], [["Ada"]], [["   ", "ada@example.com"]], [["Ada", "   "]]])(
 		expect(await run(...args)).toEqual({
 			code: 1,
 			stdout: "",
-			stderr: 'Usage: bun run user:add "<name>" <email>\n',
+			stderr: 'Usage: bun run user:add "<name>" <email> [phone]\n',
 		});
 		expect((await sql`select 1 from users`).length).toBe(0);
 	},
@@ -78,6 +78,56 @@ test("adds verified, lowercased users, one per email", async () => {
 		{ name: "Ada", email: "ada@example.com", email_verified: true },
 		{ name: "Bob", email: "bob@example.com", email_verified: true },
 	]);
+});
+
+test.each(["123", "11 1234 5678 ext", "+54 9 11 1234-5678-9999"])(
+	"rejects an invalid phone %p",
+	async (phone) => {
+		await clean();
+		expect(await run("Ada", "ada@example.com", phone)).toEqual({
+			code: 1,
+			stdout: "",
+			stderr: `Invalid phone: ${phone}\n`,
+		});
+		expect((await sql`select 1 from users`).length).toBe(0);
+	},
+);
+
+test("stores the phone as digits, one person per phone", async () => {
+	await clean();
+	expect(await run("Ada", "ada@example.com", "+54 9 (11) 1234-5678")).toEqual({
+		code: 0,
+		stdout: "Created user Ada ada@example.com 5491112345678.\n",
+		stderr: "",
+	});
+	expect(await run("Bob", "bob@example.com", "5491112345678")).toEqual({
+		code: 1,
+		stdout: "",
+		stderr: "Phone already in use: 5491112345678\n",
+	});
+	expect(await run("Other Ada", "ada@example.com", "5491199999999")).toEqual({
+		code: 1,
+		stdout: "",
+		stderr: "User already exists: ada@example.com\n",
+	});
+	const rows = await sql`select name, email, phone from users order by email`;
+	expect(rows.map((r) => ({ ...r }))).toEqual([
+		{ name: "Ada", email: "ada@example.com", phone: "5491112345678" },
+	]);
+});
+
+test("users without a phone keep it empty", async () => {
+	await clean();
+	await run("Ada", "ada@example.com");
+	const [row] = await sql`select phone from users`;
+	expect(row?.phone).toBeNull();
+});
+
+test("users.phone must be digits only", async () => {
+	const insert = async () => {
+		await sql`insert into users (name, email, phone) values ('A', 'a@example.com', '+54 11')`;
+	};
+	await expect(insert()).rejects.toThrow(/users_phone_digits/);
 });
 
 test("users.email must be lowercase", async () => {
