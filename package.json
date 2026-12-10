@@ -5,7 +5,7 @@
 	"scripts": {
 		"check": "biome check . && tsc --noEmit && tsc -p apps/web --noEmit",
 		"dev": "bun run --parallel dev:api dev:web",
-		"dev:api": "bun --hot apps/api/server.ts",
+		"dev:api": "docker compose up api",
 		"dev:web": "vite apps/web",
 		"build": "vite build apps/web",
 		"db:reset": "bun shared/db/reset.ts",

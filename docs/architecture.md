@@ -69,6 +69,8 @@ Un audio del equipo se transcribe con Groq (`whisper-large-v3`) y no se contesta
 
 Variables de entorno: `WAHA_URL`, `WAHA_API_KEY`, `WAHA_HOOK_HMAC_KEY` y `GROQ_API_KEY`.
 
+En desarrollo, `compose.yaml` levanta la base, WAHA y la API (`bun run dev:api`, con `--hot` sobre el código montado). La API corre en un contenedor porque el firewall de la máquina (`ufw`) no deja que un contenedor le hable al host: en la red de Compose, WAHA avisa a `http://api:3100` y la API le habla a `http://waha:3000`. Desde la máquina, la API está en `127.0.0.1:3100` y WAHA en `127.0.0.1:3010`.
+
 ## Reservas de stock
 
 Sumar una prenda a un pedido la reserva al instante, y en el vivo dos personas pueden cargar la última unidad al mismo tiempo. La reserva se hace en la misma transacción que suma la prenda, con un chequeo en la base que no deja reservar más de lo disponible: de dos cargas simultáneas gana una y la otra ve la prenda agotada. Nunca se chequea primero y se reserva después.
