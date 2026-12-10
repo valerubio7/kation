@@ -433,16 +433,6 @@ export async function classify(
 	});
 }
 
-export async function setVariantQuantity(id: string, quantity: number) {
-	const [row] = await db
-		.update(variants)
-		.set({ quantity })
-		.where(eq(variants.id, id))
-		.returning();
-	if (!row) throw new StockError(404, "Variant not found");
-	return row;
-}
-
 export async function variantToOutlet(id: string, quantity: number) {
 	return db.transaction(async (tx: Tx) => {
 		// The conditional update's row lock serializes concurrent moves.
@@ -468,16 +458,6 @@ export async function variantToOutlet(id: string, quantity: number) {
 			.where(eq(articles.id, moved.articleId));
 		return getItem(tx, moved.articleId);
 	});
-}
-
-export async function setOutletQuantity(id: string, quantity: number) {
-	const [row] = await db
-		.update(articles)
-		.set({ outletQuantity: quantity })
-		.where(eq(articles.id, id))
-		.returning({ id: articles.id });
-	if (!row) throw new StockError(404, "Article not found");
-	return getItem(db, id);
 }
 
 export async function moveArticle(id: string, locationId: string) {

@@ -33,7 +33,6 @@ const bodies = {
 		}),
 		z.strictObject({ outlet: z.literal(true), quantity: qty(1) }),
 	]),
-	correction: z.object({ quantity: qty(0) }),
 	location: z.object({ locationId: z.uuid() }),
 };
 
@@ -126,16 +125,6 @@ stockRoutes.post("/variants/:id/outlet", async (c) => {
 	const variantId = id(c.req.param("id"), "Variant");
 	const { quantity } = await parse(bodies.entry, c.req.raw);
 	return c.json(await s.variantToOutlet(variantId, quantity));
-});
-stockRoutes.put("/articles/:id/outlet", async (c) => {
-	const articleId = id(c.req.param("id"), "Article");
-	const { quantity } = await parse(bodies.correction, c.req.raw);
-	return c.json(await s.setOutletQuantity(articleId, quantity));
-});
-stockRoutes.put("/variants/:id/quantity", async (c) => {
-	const variantId = id(c.req.param("id"), "Variant");
-	const { quantity } = await parse(bodies.correction, c.req.raw);
-	return c.json(await s.setVariantQuantity(variantId, quantity));
 });
 stockRoutes.patch("/articles/:id/location", async (c) => {
 	const articleId = id(c.req.param("id"), "Article");

@@ -114,7 +114,7 @@ test("filter by size finds equivalents in every format and excludes zero quantit
 	await mkStocked("C", "letters", "L", 4);
 	const d = await mkStocked("D", "letters", "M", 1);
 	const [v] = await sql`select id from variants where article_id = ${d}`;
-	await call("PUT", `/variants/${v.id}/quantity`, { quantity: 0 });
+	await sql`update variants set quantity = 0 where id = ${v.id}`;
 	const both = [`${P} A`, `${P} B`];
 	for (const size of ["M", "m", "38", "2", "95"])
 		expect([size, await names(`?size=${size}`)]).toEqual([size, both]);

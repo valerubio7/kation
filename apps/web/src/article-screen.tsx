@@ -16,11 +16,7 @@ import {
 	type Size,
 	uploadErrorMessage,
 } from "./article";
-import {
-	LocationDialog,
-	OutletDialog,
-	VariantPopover,
-} from "./article-action-dialogs";
+import { LocationDialog, VariantPopover } from "./article-action-dialogs";
 import { variantLabel } from "./article-actions";
 import { ClassifyDialog, EntryDialog } from "./article-dialogs";
 import { Rail } from "./articles";
@@ -227,10 +223,10 @@ function Groups({
 								type="button"
 								className="k-gv__pen"
 								data-pencil={v.id}
-								title="Corregir o pasar al outlet"
+								title="Pasar al outlet"
 								aria-haspopup="dialog"
 								aria-expanded={editing === v.id}
-								aria-label={`Corregir o pasar al outlet ${variantLabel(v)}: ahora ${v.quantity}`}
+								aria-label={`Pasar al outlet ${variantLabel(v)}: ahora ${v.quantity}`}
 								onClick={(e) => {
 									e.stopPropagation();
 									onEdit(v.id);
@@ -284,7 +280,7 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 		return () => clearTimeout(t);
 	}, [toast]);
 	const [dialog, setDialog] = useState<
-		"classify" | "entry" | "outlet" | "location" | null
+		"classify" | "entry" | "location" | null
 	>(null);
 	const [editId, setEditId] = useState<string>();
 	const [opener, setOpener] = useState<HTMLElement | null>(null);
@@ -422,18 +418,10 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 									<small>A la venta</small>
 									<b className="k-num">{data.stock}</b>
 								</div>
-								<button
-									type="button"
-									className="k-kv__r"
-									data-outlet
-									aria-haspopup="dialog"
-									aria-label={`Corregir el outlet: ahora ${data.outletQuantity}`}
-									onClick={(e) => open("outlet", e.currentTarget)}
-								>
+								<div className="k-kv__r">
 									<small>Outlet</small>
 									<b className="k-num">{data.outletQuantity}</b>
-									<Icon>{pencil}</Icon>
-								</button>
+								</div>
 							</div>
 							{nothing && (
 								<p className="k-dcol__muted" id="k-nothing">
@@ -512,13 +500,6 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 					await refresh();
 					setToast(`Cargaste ${quantity} sin clasificar.`);
 				}}
-			/>
-			<OutletDialog
-				open={dialog === "outlet"}
-				opener={opener}
-				article={data}
-				onClose={() => setDialog(null)}
-				onDone={saved}
 			/>
 			<LocationDialog
 				open={dialog === "location"}

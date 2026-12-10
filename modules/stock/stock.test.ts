@@ -158,8 +158,6 @@ test("every stock endpoint answers 401 without a session", async () => {
 		["POST", "/articles/x/entries"],
 		["POST", "/articles/x/classify"],
 		["POST", "/variants/x/outlet"],
-		["PUT", "/articles/x/outlet"],
-		["PUT", "/variants/x/quantity"],
 		["PATCH", "/articles/x/location"],
 	]) {
 		const r = await call(m, p, m === "GET" ? undefined : {}, false);
@@ -245,7 +243,7 @@ test("article list and search items carry the colors of variants with stock, by 
 		});
 	const [{ id: goneVariant }] =
 		await sql`select id from variants where article_id = ${id} and size = 'L'`;
-	await call("PUT", `/variants/${goneVariant}/quantity`, { quantity: 0 });
+	await sql`update variants set quantity = 0 where id = ${goneVariant}`;
 	const expected = [
 		{ name: `${P} Azul`, swatch: "#A1B2C3" },
 		{ name: `${P} Rosa`, swatch: "#A1B2C3" },
@@ -807,37 +805,26 @@ test("two concurrent classifies of the last unit: exactly one succeeds, unsorted
 	expect(await variantRows(id)).toMatchObject([{ quantity: 1 }]);
 });
 
-test("correction sets the quantity (0 allowed); negative or non-integer is 400; unknown variant is 404", async () => {
+test("the removed correction routes answer 404 and change nothing", async () => {
 	const id = await mkArticle();
-	const m = "M";
 	const rosa = await mkColor();
 	await call("POST", `/articles/${id}/entries`, { quantity: 4 });
 	await call("POST", `/articles/${id}/classify`, {
-		size: m,
+		size: "M",
 		colorId: rosa,
-		quantity: 4,
+		quantity: 3,
 	});
-	const [row] = await variantRows(id).then(
-		() => sql`select id from variants where article_id = ${id}`,
-	);
-	const a = await call("PUT", `/variants/${row.id}/quantity`, { quantity: 9 });
-	expect(a.status).toBe(200);
-	expect(a.body).toMatchObject({ id: row.id, quantity: 9 });
-	expect(
-		(await call("PUT", `/variants/${row.id}/quantity`, { quantity: 0 })).body
-			.quantity,
-	).toBe(0);
-	for (const q of [-1, 1.5, "3"])
-		expect(
-			(await call("PUT", `/variants/${row.id}/quantity`, { quantity: q }))
-				.status,
-		).toBe(400);
-	expect(await variantRows(id)).toMatchObject([{ quantity: 0 }]);
-	expect(
-		await call("PUT", `/variants/${crypto.randomUUID()}/quantity`, {
-			quantity: 1,
-		}),
-	).toEqual({ status: 404, body: { error: "Variant not found" } });
+	const [row] = await sql`select id from variants where article_id = ${id}`;
+	await call("POST", `/variants/${row.id}/outlet`, { quantity: 1 });
+	for (const path of [
+		`/variants/${row.id}/quantity`,
+		`/articles/${id}/outlet`,
+	]) {
+		const r = await call("PUT", path, { quantity: 9 });
+		expect([path, r.status]).toEqual([path, 404]);
+	}
+	expect(await variantRows(id)).toMatchObject([{ quantity: 2 }]);
+	expect(await outletQuantity(id)).toBe(1);
 });
 
 test("location change moves the article; unknown or invalid location changes nothing", async () => {
@@ -1021,28 +1008,6 @@ test("two concurrent variant-to-outlet moves of the last unit: exactly one succe
 	});
 	expect(await variantRows(id)).toMatchObject([{ quantity: 0 }]);
 	expect(await outletQuantity(id)).toBe(1);
-});
-
-test("outlet correction sets the quantity (0 allowed) and returns the article", async () => {
-	const id = await mkArticle();
-	const a = await call("PUT", `/articles/${id}/outlet`, { quantity: 7 });
-	expect(a.status).toBe(200);
-	expect(a.body).toMatchObject({ id, outletQuantity: 7, unsortedQuantity: 0 });
-	expect(
-		(await call("PUT", `/articles/${id}/outlet`, { quantity: 0 })).body
-			.outletQuantity,
-	).toBe(0);
-	await call("PUT", `/articles/${id}/outlet`, { quantity: 3 });
-	for (const quantity of [-1, 1.5, "3", undefined])
-		expect(
-			(await call("PUT", `/articles/${id}/outlet`, { quantity })).status,
-		).toBe(400);
-	expect(await outletQuantity(id)).toBe(3);
-	expect(
-		await call("PUT", `/articles/${crypto.randomUUID()}/outlet`, {
-			quantity: 1,
-		}),
-	).toEqual({ status: 404, body: { error: "Article not found" } });
 });
 
 test("article detail carries each variant's colorId; classifying with it adds to the same variant", async () => {
