@@ -65,7 +65,7 @@ Todavía no hay una puerta única para las acciones ni registro de quién hizo q
 
 WAHA (el WhatsApp de K y P) avisa a `POST /webhooks/whatsapp`, que no usa sesión: solo acepta pedidos con la firma HMAC sha512 de WAHA (`X-Webhook-Hmac`), si no responde 401 y no pasa nada. El mismo número atiende a las clientas, así que solo sigue adelante quien es un usuario con ese teléfono (el remitente `@lid` se traduce a número con WAHA; el 9 de Argentina es opcional). De una clienta no se descarga, transcribe, guarda ni contesta nada.
 
-Un audio del equipo se transcribe con Groq (`whisper-large-v3`) y se contesta citándolo. Se guarda solo el texto (`whatsapp_messages`); cada mensaje se anota antes de procesarlo, así uno repetido no se vuelve a transcribir. Si algo falla se borra la anotación y se responde 500 para que WAHA reintente. Los textos del equipo no hacen nada por ahora.
+Un audio del equipo se transcribe con Groq (`whisper-large-v3`) y no se contesta: el texto queda para el agente. Se guarda solo el texto (`whatsapp_messages`); cada mensaje se anota antes de procesarlo, así uno repetido no se vuelve a transcribir. Si algo falla se borra la anotación y se responde 500 para que WAHA reintente. Los textos del equipo no hacen nada por ahora.
 
 Variables de entorno: `WAHA_URL`, `WAHA_API_KEY`, `WAHA_HOOK_HMAC_KEY` y `GROQ_API_KEY`.
 

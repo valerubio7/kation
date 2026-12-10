@@ -152,7 +152,7 @@ test("an unknown sender gets nothing: no media, Groq, reply or row", async () =>
 	expect(await rows()).toHaveLength(0);
 });
 
-async function expectEcho(from: string) {
+async function expectTranscribed(from: string) {
 	const res = await post(hook({ from, ...audio }));
 	expect(res.status).toBe(200);
 	const groq = calls.filter((c) => c.url === GROQ);
@@ -165,26 +165,20 @@ async function expectEcho(from: string) {
 	const media = calls.find((c) => c.url.includes("/api/files/"));
 	expect(media?.url).toBe("http://localhost:3010/api/files/default/a.oga");
 	expect(header(media, "X-Api-Key")).toBe("waha-key");
-	const send = bySuffix("/api/sendText");
-	expect(send).toHaveLength(1);
-	expect(JSON.parse(String(send[0]?.init?.body))).toEqual({
-		session: "default",
-		chatId: from,
-		text: "hola mundo",
-		reply_to: "false_x_ID1",
-	});
+	// Nothing goes back to WhatsApp until the agent exists.
+	expect(bySuffix("/api/sendText")).toHaveLength(0);
 	const r = await rows();
 	expect(r).toHaveLength(1);
 	expect(r[0]?.text).toBe("hola mundo");
 	expect(r[0]?.wa_message_id).toBe("false_x_ID1");
 }
 
-test("a known sender by @c.us is transcribed and answered quoting the audio", () =>
-	expectEcho("5492604339734@c.us"));
+test("a known sender by @c.us is transcribed and stored without a reply", () =>
+	expectTranscribed("5492604339734@c.us"));
 
-test("a known sender by @lid is resolved and answered", async () => {
+test("a known sender by @lid is resolved and transcribed", async () => {
 	lidPn = "5492604339734@c.us";
-	await expectEcho("123@lid");
+	await expectTranscribed("123@lid");
 	expect(calls[0]?.url).toBe(
 		"http://localhost:3010/api/default/lids/123%40lid",
 	);
@@ -192,11 +186,11 @@ test("a known sender by @lid is resolved and answered", async () => {
 });
 
 test("the Argentine mobile 9 is optional on either side", async () => {
-	await expectEcho("542604339734@c.us");
+	await expectTranscribed("542604339734@c.us");
 	await sql`delete from whatsapp_messages`;
 	await sql`update users set phone = '542604339734'`;
 	calls = [];
-	await expectEcho("5492604339734@c.us");
+	await expectTranscribed("5492604339734@c.us");
 });
 
 test("a text message from a known sender does nothing", async () => {
@@ -218,20 +212,18 @@ test("a text message from a known sender does nothing", async () => {
 	expect(await rows()).toHaveLength(0);
 });
 
-test("the same message twice is transcribed and answered once", async () => {
+test("the same message twice is transcribed once", async () => {
 	const body = hook({ from: "5492604339734@c.us", ...audio });
 	expect((await post(body)).status).toBe(200);
 	expect((await post(body)).status).toBe(200);
 	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(1);
-	expect(bySuffix("/api/sendText")).toHaveLength(1);
 	expect(await rows()).toHaveLength(1);
 });
 
-test("a Groq failure is 500, leaves no row and sends no reply", async () => {
+test("a Groq failure is 500 and leaves no row", async () => {
 	groqStatus = 500;
 	const body = hook({ from: "5492604339734@c.us", ...audio });
 	expect((await post(body)).status).toBe(500);
-	expect(bySuffix("/api/sendText")).toHaveLength(0);
 	expect(await rows()).toHaveLength(0);
 	// WAHA retries: the same message now goes through.
 	groqStatus = 200;

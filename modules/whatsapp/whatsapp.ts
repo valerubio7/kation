@@ -136,20 +136,7 @@ export async function handleWebhook(
 			.update(whatsappMessages)
 			.set({ text })
 			.where(eq(whatsappMessages.id, claim.id));
-		const reply = await fetch(`${env("WAHA_URL")}/api/sendText`, {
-			method: "POST",
-			headers: {
-				"X-Api-Key": env("WAHA_API_KEY"),
-				"content-type": "application/json",
-			},
-			body: JSON.stringify({
-				session,
-				chatId: payload.from,
-				text,
-				reply_to: payload.id,
-			}),
-		});
-		if (!reply.ok) throw new Error(`WAHA reply failed: ${reply.status}`);
+		// No reply: the text waits for the agent.
 		return 200;
 	} catch (e) {
 		await db.delete(whatsappMessages).where(eq(whatsappMessages.id, claim.id));
