@@ -96,7 +96,7 @@ function PaymentForm({
 
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
-		if (busy) return;
+		if (busy || busyRef.current) return; // the ref blocks a double tap before the re-render
 		const r = movementBody(form);
 		if ("problem" in r) return fail(r.problem);
 		setBusy(true);

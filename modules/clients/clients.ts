@@ -37,10 +37,11 @@ export const options = () => ({
 const PURCHASED = sql<number>`0`;
 
 const liveCharge = sql`${mm.voidedAt} is null and ${mm.kind} in ('deposit', 'payment')`;
+// float8: sums of int amounts can pass the int range; exact below 2^53.
 const sums = {
-	credited: sql<number>`coalesce(sum(${mm.amount}) filter (where ${liveCharge} and ${mm.status} = 'credited'), 0)::int`,
-	pending: sql<number>`coalesce(sum(${mm.amount}) filter (where ${liveCharge} and ${mm.status} = 'pending'), 0)::int`,
-	refunded: sql<number>`coalesce(sum(${mm.amount}) filter (where ${mm.voidedAt} is null and ${mm.kind} = 'refund'), 0)::int`,
+	credited: sql<number>`coalesce(sum(${mm.amount}) filter (where ${liveCharge} and ${mm.status} = 'credited'), 0)::float8`,
+	pending: sql<number>`coalesce(sum(${mm.amount}) filter (where ${liveCharge} and ${mm.status} = 'pending'), 0)::float8`,
+	refunded: sql<number>`coalesce(sum(${mm.amount}) filter (where ${mm.voidedAt} is null and ${mm.kind} = 'refund'), 0)::float8`,
 	// "Seña por cargar" is computed: no live deposit.
 	hasDeposit: sql<boolean>`coalesce(bool_or(${mm.kind} = 'deposit' and ${mm.voidedAt} is null), false)`,
 };
@@ -242,6 +243,8 @@ async function lockClient(tx: Tx, id: string) {
 	if (!row) throw new ClientsError(404, "No encontramos la clienta.");
 }
 
+// shortcut: a retry after a lost response can still duplicate a cash payment
+// (no operation number to dedupe on); the fix would be an idempotency key.
 // A seña is a payment that can be loaded once: a second live one is refused.
 export async function registerPayment(
 	clientId: string,

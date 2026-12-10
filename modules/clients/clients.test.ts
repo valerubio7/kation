@@ -1053,3 +1053,19 @@ test("options: lists for the closed choices", async () => {
 		"Exenta",
 	]);
 });
+
+test("balance sums past the int range do not break the reads", async () => {
+	const c = await makeClient();
+	const big = 2147483647;
+	for (let i = 0; i < 2; i++) {
+		expect((await call("POST", `/${c.id}/payments`, cash(big))).status).toBe(
+			201,
+		);
+	}
+	const one = (await call("GET", `/${c.id}`)).body;
+	expect(one.balance).toBe(-2 * big);
+	expect(one.inFavor).toBe(2 * big);
+	const list = await call("GET", "");
+	expect(list.status).toBe(200);
+	expect(list.body.find((x: Any) => x.id === c.id).inFavor).toBe(2 * big);
+});

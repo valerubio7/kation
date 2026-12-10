@@ -63,17 +63,17 @@ Primero se define todo con la usuaria, de a tandas; después se diseña pantalla
 
 ## Tasks
 
-| ID  | Specs                        | Tarea                                                                                                                                   | Ruta   | Commit  |
-| --- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------- |
-| T1  | —                            | Definición con la usuaria (L1-L21)                                                                                                      | inline | —       |
-| T2  | S1, S2, S40                  | Artículos: precio de lista y precio de outlet según `design/lenguaje/15-precios-articulo.html`                                          | worker | 80766f7 |
-| T3  | S12, S18, S23, S26, S41, S42 | Ajustes según `design/lenguaje/14-ajustes.html` (B): compra mínima, envío gratis, seña, cuentas bancarias (con la activa) y transportes | worker | 36e9c69 |
+| ID  | Specs                        | Tarea                                                                                                                                   | Ruta   | Commit           |
+| --- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- |
+| T1  | —                            | Definición con la usuaria (L1-L21)                                                                                                      | inline | —                |
+| T2  | S1, S2, S40                  | Artículos: precio de lista y precio de outlet según `design/lenguaje/15-precios-articulo.html`                                          | worker | 80766f7          |
+| T3  | S12, S18, S23, S26, S41, S42 | Ajustes según `design/lenguaje/14-ajustes.html` (B): compra mínima, envío gratis, seña, cuentas bancarias (con la activa) y transportes | worker | 36e9c69          |
 | T4  | S7-S11                       | Clientas: alta rápida y ficha con los datos para completar                                                                              | worker | a507dc0, 6b92f3e |
 | T5  | S10, S19-S22, S24            | Cuenta de la clienta: registrar pago (la seña es el primero), comprobante repetido, anular, devolución, acreditado                      | worker | a507dc0, 6b92f3e |
-| T6  | S3-S6, S13-S17               | Vivo: abrir, prenda en pantalla, caja de texto, precio del vivo, reserva, agotado                                                       | —      | —       |
-| T7  | S27-S31                      | Pedido: cambios, Pidió cerrar, Listo calculado, cancelar, despachar una parte                                                           | —      | —       |
-| T8  | S25, S33                     | Pendientes: las cuatro listas                                                                                                           | —      | —       |
-| T9  | S34, S35                     | Cierre del vivo y su resumen                                                                                                            | —      | —       |
+| T6  | S3-S6, S13-S17               | Vivo: abrir, prenda en pantalla, caja de texto, precio del vivo, reserva, agotado                                                       | —      | —                |
+| T7  | S27-S31                      | Pedido: cambios, Pidió cerrar, Listo calculado, cancelar, despachar una parte                                                           | —      | —                |
+| T8  | S25, S33                     | Pendientes: las cuatro listas                                                                                                           | —      | —                |
+| T9  | S34, S35                     | Cierre del vivo y su resumen                                                                                                            | —      | —                |
 
 Cada pantalla se diseña y se aprueba antes de programarla (L27 de la etapa 1).
 
@@ -133,3 +133,4 @@ Orden para construir (L26): 1 Ajustes (T3) y precios del artículo (T2), que no 
 - L50 "me gustaria q los datos se editen desde ese mismo lugar no en un form". Se cambia Editar datos por edición en la misma tarjeta, como los montos de Ajustes.
 - L51 Datos editados en el lugar (sin commit): el lápiz de la tarjeta Datos pone toda la tarjeta en edición (✓ guarda, × o Esc cancela, Enter guarda, "Guardado"), con DNI calculado al escribir, IVA, provincia y transporte como selectores, retira o envío como botón de dos opciones; nombre, teléfono y @tiktok con su propio lápiz en el encabezado; errores bajo el campo. Se borró el diálogo Editar datos. La prueba de los datos de ejemplo contaba estados de pagos de la base en uso (fallaba al acreditar desde Pendientes); ahora cuenta solo lo que el ejemplo crea.
 - L52 "dale commitea": commits `d6cea7b` (las pruebas borran solo lo que crean), `a507dc0` (clientas y pagos en el servidor), `6b92f3e` (pantallas de Clientas y Pendientes), `6d5e528` (datos de ejemplo). T4 y T5 hechas. Siguen sin respuesta: si un número de operación anulado se puede volver a cargar (hoy sí) y si tras crear una clienta se queda en la lista (hoy sí).
+- L53 Revisión nativa del commit del servidor `a507dc0`: aprobada (linaje `review-179a02faf34f5e1c`) con tres observaciones no bloqueantes: R1-001/R3 las sumas de la cuenta se pasan del límite de `int` con montos enormes y rompen la lista y la ficha de todas; R4-001 un pago en efectivo tocado dos veces o reintentado se carga dos veces. La revisión del tramo entero desde `225fc80` no entra en el presupuesto (`lens_context_budget_exceeded`). "dale": se arreglan R1 y R4, se revisan por separado los commits que entren, el número de operación anulado se puede volver a cargar y tras crear una clienta se queda en la lista (como está).
