@@ -1,5 +1,8 @@
 // Example data for local development: `bun run db:seed`.
 import { nonLocalHost } from "../../shared/db/local";
+import { seedClients } from "../clients/seed";
+import { seedSettings } from "../settings/seed";
+import { listBankAccounts } from "../settings/settings";
 import * as s from "./stock";
 
 const url = process.env.DATABASE_URL;
@@ -39,11 +42,16 @@ const articles: {
 	sizeType: SizeType;
 	location: string;
 	outlet?: number;
+	listPrice: number;
+	// Absent: "Sin precio".
+	outletPrice?: number;
 	entry: number;
 	rows: Row[];
 }[] = [
 	{
 		code: "VES-001",
+		listPrice: 68000,
+		outletPrice: 40000,
 		name: "VESTIDO HIBISCO",
 		sizeType: "letters",
 		location: "B-3",
@@ -56,6 +64,8 @@ const articles: {
 	},
 	{
 		code: "REM-001",
+		listPrice: 22000,
+		outletPrice: 14000,
 		name: "REMERA BÁSICA ALGODÓN",
 		sizeType: "letters",
 		location: "A-1",
@@ -71,6 +81,7 @@ const articles: {
 	},
 	{
 		code: "JEA-001",
+		listPrice: 54000,
 		name: "JEAN MOM TIRO ALTO",
 		sizeType: "numbers",
 		location: "C-1",
@@ -84,6 +95,8 @@ const articles: {
 	},
 	{
 		code: "BLU-001",
+		listPrice: 39000,
+		outletPrice: 25000,
 		name: "BLUSA LINO MANGA 3/4",
 		sizeType: "letters",
 		location: "A-2",
@@ -97,6 +110,8 @@ const articles: {
 	},
 	{
 		code: "PAN-001",
+		listPrice: 18000,
+		outletPrice: 12000,
 		name: "PAÑUELO SEDA ESTAMPADO",
 		sizeType: "single",
 		location: "B-1",
@@ -109,6 +124,7 @@ const articles: {
 	},
 	{
 		code: "BUZ-001",
+		listPrice: 47000,
 		name: "BUZO OVERSIZE FRISA",
 		sizeType: "letters",
 		location: "C-2",
@@ -117,6 +133,8 @@ const articles: {
 	},
 	{
 		code: "CAL-001",
+		listPrice: 31000,
+		outletPrice: 19000,
 		name: "CALZA DEPORTIVA",
 		sizeType: "letters",
 		location: "B-2",
@@ -131,6 +149,8 @@ const articles: {
 	},
 	{
 		code: "CAM-001",
+		listPrice: 72000,
+		outletPrice: 45000,
 		name: "CAMPERA DE JEAN",
 		sizeType: "letters",
 		location: "C-1",
@@ -152,11 +172,7 @@ const idOf = (m: Map<string, { id: string }>, name: string) => {
 	return row.id;
 };
 
-if ((await s.listArticles()).some((a) => a.name === articles[0].name)) {
-	console.log("Example data already loaded.");
-	process.exit(0);
-}
-
+const loaded = new Map((await s.listArticles()).map((a) => [a.code, a]));
 const haveColors = byName(await s.listColors());
 for (const [name, swatch] of colors)
 	if (!haveColors.has(name.toLowerCase())) await s.createColor(name, swatch);
@@ -167,12 +183,29 @@ for (const name of locations)
 const colorIds = byName(await s.listColors());
 const locationIds = byName(await s.listLocations());
 
+let added = 0;
+let priced = 0;
 for (const a of articles) {
+	const have = loaded.get(a.code);
+	// Articles from an earlier seed get their prices, only if they have none.
+	if (have) {
+		if (have.listPrice === null && have.outletPrice === null) {
+			await s.setPrices(have.id, {
+				listPrice: a.listPrice,
+				outletPrice: a.outletPrice ?? null,
+			});
+			priced++;
+		}
+		continue;
+	}
+	added++;
 	const item = await s.createArticle({
 		code: a.code,
 		name: a.name,
 		sizeType: a.sizeType,
 		locationId: idOf(locationIds, a.location),
+		listPrice: a.listPrice,
+		outletPrice: a.outletPrice,
 	});
 	await s.addEntry(item.id, a.entry);
 	for (const [size, color, quantity, description = ""] of a.rows)
@@ -184,5 +217,15 @@ for (const a of articles) {
 		});
 	if (a.outlet) await s.classify(item.id, { outlet: true, quantity: a.outlet });
 }
-console.log(`Loaded ${articles.length} example articles.`);
+const notes: string[] = [];
+if (added) notes.push(`Loaded ${added} example articles.`);
+if (priced) notes.push(`Priced ${priced} example articles.`);
+// Ajustes only on a fresh catalog of accounts: never overwrite what was set.
+if ((await listBankAccounts()).length === 0) {
+	await seedSettings();
+	notes.push("Loaded example Ajustes.");
+}
+const clients = await seedClients();
+if (clients) notes.push(`Loaded ${clients} example clientas.`);
+console.log(notes.join("\n") || "Example data already loaded.");
 process.exit(0);
