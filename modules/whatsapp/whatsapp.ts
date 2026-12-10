@@ -5,6 +5,11 @@ import { db } from "../../shared/db/client";
 import { users, whatsappMessages } from "../../shared/db/schema";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
+const TIMEOUT_MS = 30_000;
+const MAX_AUDIO_BYTES = 16 * 1024 * 1024;
+
+// A failure that a retry cannot fix: the message is kept as failed.
+class PermanentError extends Error {}
 
 function env(name: string): string {
 	const value = process.env[name];
@@ -14,7 +19,7 @@ function env(name: string): string {
 
 const envelope = z.object({
 	event: z.string(),
-	session: z.string(),
+	session: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
 	payload: z.object({
 		id: z.string(),
 		from: z.string(),
@@ -55,9 +60,13 @@ async function senderPhone(
 	if (!from.endsWith("@lid")) return null;
 	const res = await fetch(
 		`${env("WAHA_URL")}/api/${session}/lids/${encodeURIComponent(from)}`,
-		{ headers: { "X-Api-Key": env("WAHA_API_KEY") } },
+		{
+			headers: { "X-Api-Key": env("WAHA_API_KEY") },
+			signal: AbortSignal.timeout(TIMEOUT_MS),
+		},
 	);
-	if (!res.ok) return null;
+	if (res.status === 404) return null;
+	if (!res.ok) throw new Error(`WAHA lid lookup failed: ${res.status}`);
 	const { pn } = z.object({ pn: z.string().nullish() }).parse(await res.json());
 	return pn?.endsWith("@c.us") ? pn.slice(0, -"@c.us".length) : null;
 }
@@ -67,17 +76,39 @@ async function transcribe(media: {
 	mimetype: string;
 	filename?: string | null;
 }): Promise<string> {
-	const { pathname, search } = new URL(media.url);
-	const file = await fetch(`${env("WAHA_URL")}${pathname}${search}`, {
-		headers: { "X-Api-Key": env("WAHA_API_KEY") },
-	});
-	if (!file.ok) throw new Error(`WAHA media download failed: ${file.status}`);
+	let target: URL;
+	try {
+		target = new URL(media.url);
+	} catch {
+		throw new PermanentError("invalid media path");
+	}
+	// Only WAHA's own files: never fetch whatever path the payload names.
+	// No "%": an encoded "..%2f" could climb out of /api/files/ inside WAHA.
+	if (
+		!target.pathname.startsWith("/api/files/") ||
+		target.pathname.includes("%")
+	)
+		throw new PermanentError("invalid media path");
+	const file = await fetch(
+		`${env("WAHA_URL")}${target.pathname}${target.search}`,
+		{
+			headers: { "X-Api-Key": env("WAHA_API_KEY") },
+			signal: AbortSignal.timeout(TIMEOUT_MS),
+		},
+	);
+	if (!file.ok) {
+		const reason = `media download failed: ${file.status}`;
+		throw file.status < 500 ? new PermanentError(reason) : new Error(reason);
+	}
+	if (Number(file.headers.get("content-length")) > MAX_AUDIO_BYTES)
+		throw new PermanentError("audio too large");
+	const bytes = await file.arrayBuffer();
+	if (bytes.byteLength > MAX_AUDIO_BYTES)
+		throw new PermanentError("audio too large");
 	const form = new FormData();
 	form.set(
 		"file",
-		new File([await file.arrayBuffer()], media.filename || "audio.ogg", {
-			type: media.mimetype,
-		}),
+		new File([bytes], media.filename || "audio.ogg", { type: media.mimetype }),
 	);
 	form.set("model", "whisper-large-v3");
 	form.set("language", "es");
@@ -86,13 +117,42 @@ async function transcribe(media: {
 		method: "POST",
 		headers: { Authorization: `Bearer ${env("GROQ_API_KEY")}` },
 		body: form,
+		signal: AbortSignal.timeout(TIMEOUT_MS),
 	});
-	if (!res.ok) throw new Error(`Groq transcription failed: ${res.status}`);
-	return z.object({ text: z.string() }).parse(await res.json()).text;
+	if (!res.ok) {
+		const reason = `transcription failed: ${res.status}`;
+		// 429 and 5xx pass by themselves; any other 4xx never will.
+		throw res.status === 429 || res.status >= 500
+			? new Error(reason)
+			: new PermanentError(reason);
+	}
+	// A cut while reading the body is transient and must propagate; only bad
+	// JSON or a wrong shape is permanent.
+	const body = await res.text();
+	let json: unknown = null;
+	try {
+		json = JSON.parse(body);
+	} catch {}
+	const parsed = z.object({ text: z.string() }).safeParse(json);
+	if (!parsed.success)
+		throw new PermanentError("unparseable transcription response");
+	const text = parsed.data.text;
+	if (!text.trim()) throw new PermanentError("empty transcription");
+	return text;
 }
 
+// Log only our own reasons or the error name: never URLs, keys or text.
+const reason = (e: unknown) =>
+	e instanceof PermanentError ||
+	(e instanceof Error && /failed: \d+$/.test(e.message))
+		? e.message
+		: e instanceof Error
+			? e.name
+			: "unknown error";
+
 // Handles one WAHA webhook delivery; the returned status is the HTTP answer.
-// 500 makes WAHA retry, and by then nothing of the message is stored.
+// 500 makes WAHA retry: a transient failure leaves nothing of the message
+// stored. A permanent one keeps the row as failed, so a retry does nothing.
 export async function handleWebhook(
 	raw: string,
 	signature: string | undefined,
@@ -112,7 +172,14 @@ export async function handleWebhook(
 		return 200;
 
 	// Customers write to the same number: only a known team member goes on.
-	const phone = await senderPhone(payload.from, session);
+	let phone: string | null;
+	try {
+		phone = await senderPhone(payload.from, session);
+	} catch (e) {
+		// Nothing is claimed yet, so WAHA can simply retry.
+		console.error(`whatsapp ${payload.id}: ${reason(e)}`);
+		return 500;
+	}
 	if (!phone) return 200;
 	const [user] = await db
 		.select({ id: users.id })
@@ -139,8 +206,15 @@ export async function handleWebhook(
 		// No reply: the text waits for the agent.
 		return 200;
 	} catch (e) {
+		console.error(`whatsapp ${payload.id}: ${reason(e)}`);
+		if (e instanceof PermanentError) {
+			await db
+				.update(whatsappMessages)
+				.set({ error: e.message })
+				.where(eq(whatsappMessages.id, claim.id));
+			return 200;
+		}
 		await db.delete(whatsappMessages).where(eq(whatsappMessages.id, claim.id));
-		console.error(e);
 		return 500;
 	}
 }

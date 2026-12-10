@@ -233,6 +233,8 @@ export const whatsappMessages = pgTable(
 			.notNull()
 			.references(() => users.id, { onDelete: "cascade" }),
 		text: text(),
+		// Why a message failed for good (kept so a WAHA retry does nothing).
+		error: text(),
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [index("whatsapp_messages_user_id_idx").on(t.userId)],

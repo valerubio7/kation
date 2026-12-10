@@ -33,6 +33,15 @@ type Call = { url: string; init?: RequestInit };
 let calls: Call[] = [];
 let groqStatus = 200;
 let lidPn: string | null = null;
+let lidStatus = 200;
+let lidBody = "";
+let mediaStatus = 200;
+let mediaBody: BodyInit = "audio-bytes";
+let mediaHeaders: Record<string, string> = {};
+let mediaError: Error | null = null;
+let groqText = "hola mundo";
+let groqRaw: string | null = null;
+let groqBodyError = false;
 
 beforeAll(async () => {
 	await sql`delete from users`;
@@ -44,18 +53,45 @@ beforeEach(async () => {
 	calls = [];
 	groqStatus = 200;
 	lidPn = null;
+	lidStatus = 200;
+	lidBody = "";
+	mediaStatus = 200;
+	mediaBody = "audio-bytes";
+	mediaHeaders = {};
+	mediaError = null;
+	groqText = "hola mundo";
+	groqRaw = null;
+	groqBodyError = false;
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		const u = String(input instanceof Request ? input.url : input);
 		calls.push({ url: u, init });
-		if (u.includes("/lids/")) return Response.json({ lid: "x@lid", pn: lidPn });
-		if (u.includes("/api/files/"))
-			return new Response("audio-bytes", {
-				headers: { "content-type": "audio/ogg" },
+		if (u.includes("/lids/")) {
+			if (lidStatus !== 200) return new Response("x", { status: lidStatus });
+			if (lidBody) return new Response(lidBody);
+			return Response.json({ lid: "x@lid", pn: lidPn });
+		}
+		if (u.includes("/api/files/")) {
+			if (mediaError) throw mediaError;
+			return new Response(mediaBody, {
+				status: mediaStatus,
+				headers: { "content-type": "audio/ogg", ...mediaHeaders },
 			});
-		if (u === GROQ)
-			return groqStatus === 200
-				? Response.json({ text: "hola mundo" })
-				: new Response("boom", { status: groqStatus });
+		}
+		if (u === GROQ) {
+			if (groqStatus !== 200)
+				return new Response("boom", { status: groqStatus });
+			if (groqBodyError)
+				return new Response(
+					new ReadableStream({
+						pull(c) {
+							c.error(new DOMException("cut", "TimeoutError"));
+						},
+					}),
+				);
+			return groqRaw !== null
+				? new Response(groqRaw)
+				: Response.json({ text: groqText });
+		}
 		if (u.endsWith("/api/sendText")) return Response.json({ id: "sent" });
 		throw new Error(`unexpected fetch ${u}`);
 	}) as typeof fetch;
@@ -229,4 +265,162 @@ test("a Groq failure is 500 and leaves no row", async () => {
 	groqStatus = 200;
 	expect((await post(body)).status).toBe(200);
 	expect(await rows()).toHaveLength(1);
+});
+
+const known = () => hook({ from: "5492604339734@c.us", ...audio });
+const onlyRow = async () => {
+	const r = await rows();
+	expect(r).toHaveLength(1);
+	return r[0];
+};
+
+test("every outbound call has a 30 s timeout", async () => {
+	lidPn = "5492604339734@c.us";
+	expect((await post(hook({ from: "1@lid", ...audio }))).status).toBe(200);
+	expect(calls).toHaveLength(3);
+	for (const c of calls) expect(c.init?.signal).toBeInstanceOf(AbortSignal);
+});
+
+test("a media download timeout is transient: 500 and no row", async () => {
+	mediaError = new DOMException("timed out", "TimeoutError");
+	expect((await post(known())).status).toBe(500);
+	expect(await rows()).toHaveLength(0);
+	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
+});
+
+test("a media download 5xx is 500 with no row, and a retry works", async () => {
+	mediaStatus = 503;
+	expect((await post(known())).status).toBe(500);
+	expect(await rows()).toHaveLength(0);
+	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
+	mediaStatus = 200;
+	expect((await post(known())).status).toBe(200);
+	expect((await onlyRow())?.text).toBe("hola mundo");
+});
+
+test("a media download 404 is a failed row, never retried", async () => {
+	mediaStatus = 404;
+	expect((await post(known())).status).toBe(200);
+	const row = await onlyRow();
+	expect(row?.text).toBeNull();
+	expect(row?.error).toBe("media download failed: 404");
+	const before = calls.length;
+	expect((await post(known())).status).toBe(200);
+	expect(calls).toHaveLength(before);
+	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
+	expect(await rows()).toHaveLength(1);
+});
+
+test("an @lid lookup 5xx is 500 with no media, Groq or row", async () => {
+	lidStatus = 502;
+	expect((await post(hook({ from: "1@lid", ...audio }))).status).toBe(500);
+	expect(calls).toHaveLength(1);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("an @lid lookup network error or bad body is 500", async () => {
+	lidBody = "not json";
+	expect((await post(hook({ from: "1@lid", ...audio }))).status).toBe(500);
+	lidBody = "";
+	globalThis.fetch = (async () => {
+		throw new DOMException("timed out", "TimeoutError");
+	}) as unknown as typeof fetch;
+	expect((await post(hook({ from: "1@lid", ...audio }))).status).toBe(500);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("an @lid lookup 404 or a non-@c.us pn is an unknown sender", async () => {
+	lidStatus = 404;
+	expect((await post(hook({ from: "1@lid", ...audio }))).status).toBe(200);
+	lidStatus = 200;
+	lidPn = "123@lid";
+	expect((await post(hook({ from: "1@lid", ...audio }))).status).toBe(200);
+	expect(calls).toHaveLength(2);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("an empty or blank transcription is a failed row, never retried", async () => {
+	groqText = "  \n ";
+	expect((await post(known())).status).toBe(200);
+	const row = await onlyRow();
+	expect(row?.text).toBeNull();
+	expect(row?.error).toBe("empty transcription");
+	const before = calls.length;
+	expect((await post(known())).status).toBe(200);
+	expect(calls).toHaveLength(before);
+});
+
+test("a Groq 4xx is permanent, 429 is transient", async () => {
+	groqStatus = 400;
+	expect((await post(known())).status).toBe(200);
+	const row = await onlyRow();
+	expect(row?.text).toBeNull();
+	expect(row?.error).toBe("transcription failed: 400");
+	await sql`delete from whatsapp_messages`;
+	groqStatus = 429;
+	expect((await post(known())).status).toBe(500);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("an unparseable Groq response is a failed row", async () => {
+	groqRaw = "not json";
+	expect((await post(known())).status).toBe(200);
+	const row = await onlyRow();
+	expect(row?.text).toBeNull();
+	expect(row?.error).toBe("unparseable transcription response");
+});
+
+test("audio over 16 MB is a failed row without calling Groq", async () => {
+	mediaBody = new Uint8Array(16 * 1024 * 1024 + 1);
+	expect((await post(known())).status).toBe(200);
+	expect((await onlyRow())?.error).toBe("audio too large");
+	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
+	// Also by the declared length, before reading the body.
+	await sql`delete from whatsapp_messages`;
+	mediaBody = "x";
+	mediaHeaders = { "content-length": String(16 * 1024 * 1024 + 1) };
+	expect((await post(known())).status).toBe(200);
+	expect((await onlyRow())?.error).toBe("audio too large");
+	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
+});
+
+test("a body over 1 MB is 413 with no effect", async () => {
+	const raw = JSON.stringify({ ...known(), pad: "x".repeat(1024 * 1024) });
+	const res = await app.request("/webhooks/whatsapp", {
+		method: "POST",
+		headers: { "x-webhook-hmac": sign(raw) },
+		body: raw,
+	});
+	expect(res.status).toBe(413);
+	expect(calls).toHaveLength(0);
+	expect(await rows()).toHaveLength(0);
+});
+
+test.each([
+	"http://localhost:3000/api/default/sessions/stop",
+	"http://localhost:3000/api/files/..%2f..%2fdefault/sessions/stop",
+])(
+	"a media path outside /api/files/ is a failed row with no download %p",
+	async (url) => {
+		const bad = { hasMedia: true, media: { url, mimetype: "audio/ogg" } };
+		expect(
+			(await post(hook({ from: "5492604339734@c.us", ...bad }))).status,
+		).toBe(200);
+		expect((await onlyRow())?.error).toBe("invalid media path");
+		expect(calls).toHaveLength(0);
+	},
+);
+
+test("a Groq body read failure is transient: 500 and no row", async () => {
+	groqBodyError = true;
+	expect((await post(known())).status).toBe(500);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("an invalid session is 400 after the signature check", async () => {
+	const body = { ...known(), session: "../x" };
+	expect((await post(body)).status).toBe(400);
+	expect((await post(body, "00")).status).toBe(401);
+	expect(calls).toHaveLength(0);
+	expect(await rows()).toHaveLength(0);
 });
