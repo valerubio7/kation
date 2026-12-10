@@ -13,6 +13,9 @@ Primer paso del agente del equipo: conectar el WhatsApp de K y P con WAHA, trans
 - S7 Audios: a "¿Se guardan los audios después de transcribirlos?", "Solo el texto".
 - S8 Número para desarrollar: a "¿Con qué número desarrollamos el eco?", "El de K y P".
 - S9 Eco, propuesto y aprobado ("Sí, arrancá"): "Alguien del equipo manda un audio al número → WAHA avisa a la API → la API lo reconoce como usuario → transcribe → le contesta con el texto transcripto." Queda afuera: "el agente, las acciones por WhatsApp y la atención a clientas."
+- S10 Origen: el webhook se acepta solo con la firma HMAC sha512 de WAHA (`X-Webhook-Hmac`, clave `WAHA_HOOK_HMAC_KEY`); si no, 401 y nada cambia.
+- S11 Clientas: si el remitente no es un usuario con ese teléfono, no se descarga, transcribe, guarda ni contesta nada. El remitente `@lid` se traduce a número con WAHA; el número coincide con o sin el 9 de Argentina.
+- S12 Decisiones (T3): modelo "whisper-large-v3 (recomendado)"; repetidos "Anotar cada mensaje (recomendado)"; textos del equipo "Nada por ahora (recomendado)"; respuesta "Citando el audio (recomendado)".
 
 ## Tasks
 
@@ -20,7 +23,7 @@ Primer paso del agente del equipo: conectar el WhatsApp de K y P con WAHA, trans
 | --- | -------------- | ----------------------------------------------------------------------------------------------------------------- | ------ | ------- |
 | T1  | S2, S5, S8     | WAHA en `compose.yaml`: sesión guardada, webhook hacia la API, clave de acceso; Katia vincula el número con el QR | inline | 0db9bda |
 | T2  | S9             | Reconocer a la persona por su número: dónde se guarda el número y cómo se carga                                   | inline | 857f76a |
-| T3  | S3, S6, S7, S9 | Webhook: comprobar que viene de WAHA, filtrar, transcribir, guardar el texto y contestar; con pruebas             | inline | —       |
+| T3  | S3, S6, S7, S9 | Webhook: comprobar que viene de WAHA, filtrar, transcribir, guardar el texto y contestar; con pruebas             | worker | 970d9fc |
 | T4  | S9             | Prueba real: un audio desde el teléfono de alguien cargado recibe su transcripción                                | inline | —       |
 
 ## Log
@@ -37,3 +40,6 @@ Primer paso del agente del equipo: conectar el WhatsApp de K y P con WAHA, trans
 - L10 "podemos seguir esto en main?", "pense q main estaba actualizada", "sin worktree": main ya tenía todo (`4bf8559`). Se pasa a `main` en la carpeta `kation`, se borran el worktree, la rama `feat/whatsapp-echo` (sin commits) y la base `kation_whatsapp`. Se usan la base y el puerto de siempre (3100); el webhook apunta a `http://host.docker.internal:3100/webhooks/whatsapp`.
 - L11 Conectar ahora ("Conectar ahora"). El contenedor se apagó una vez (exit 143, lo detuvieron desde afuera): se agrega `restart: unless-stopped`. El dashboard daba 401 hasta cargarle la clave de la API. "listo ya quedo": sesión `default` en `WORKING`, webhooks configurados hacia la API (que todavía no tiene la ruta). T1 verificada, sin commit.
 - L12 T2: dónde va el número, "Columna phone en users (recomendado)". Opcional en `user:add "<nombre>" <email> [phone]`; se guarda solo con dígitos (10 a 15), único, con regla en la base (`users_phone_digits`). Se aplicó con "db:reset (lo de siempre)" + `db:seed` (no había usuarios cargados). RED observado (10 fallas), después 144 pruebas pasan y `bun run check` pasa. Pendiente: cambiar el número de alguien ya cargado (hoy: borrar y volver a cargar).
+- L13 Valentin cargado con `5492604339734`. Clave de Groq verificada (200, ambos modelos). Decisiones de T3 en S12. T3 se delega a un worker por el tope de contexto.
+- L14 T3 hecha por el worker: `modules/whatsapp/`, ruta `POST /webhooks/whatsapp`, tabla `whatsapp_messages`; RED 9 fallas, después 153 pruebas pasan. Verificador independiente (riesgo 2): S3, S6, S7, S9-S12 cumplidas, sin bloqueantes. Se arregló su advertencia 1 (firma con caracteres de más se aceptaba: ahora exige 128 hex; RED 1 falla, GREEN). Quedan como advertencias bajas: si el proceso se cae entre anotar y contestar, ese audio queda sin respuesta; sin tope de tamaño del audio; transcripción vacía sin control. Falta `WAHA_URL` en `.env` para T4.
+- L15 "lo de trasncripcion es para todo los audios que lleguen no solo los del equipo". Preguntas abiertas: si se le contesta a la clienta, si su audio puede ir a Groq y su texto guardarse con su número, y qué pasa con sus textos. Después: "bueno mejor lo hacemos luego". Queda pendiente; S11 sigue vigente hasta decidirlo.
