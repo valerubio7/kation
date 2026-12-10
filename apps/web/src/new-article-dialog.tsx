@@ -12,22 +12,25 @@ import {
 	sizesOf,
 } from "./new-article";
 
-type Location = { id: string; name: string };
+export type Location = { id: string; name: string };
 type Errors = Partial<
 	Record<"code" | "name" | "format" | "location" | "form", string>
 >;
 
 const ADD = Symbol("add");
 
-function LocationCombobox({
+export function LocationCombobox({
 	id,
 	value,
 	selected,
 	error,
+	current,
 	onChange,
 	onSelect,
 }: {
 	id: string;
+	// Name of the location already in use, marked in the list.
+	current?: string;
 	value: string;
 	selected: Location | null;
 	error?: string;
@@ -151,7 +154,10 @@ function LocationCombobox({
 											<span>Agregar “{q}”</span>
 										</>
 									) : (
-										<span>{o.name}</span>
+										<>
+											<span>{o.name}</span>
+											{o.name === current && <em>ubicación actual</em>}
+										</>
 									)}
 								</div>
 							))

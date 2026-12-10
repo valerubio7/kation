@@ -16,7 +16,7 @@ import { Icon } from "./icon";
 
 type Titled = Pick<ArticleDetail, "code" | "name">;
 
-function Head({
+export function Head({
 	article,
 	title,
 	busy,
@@ -52,7 +52,7 @@ function Head({
 	);
 }
 
-function QuantityField({
+export function QuantityField({
 	id,
 	value,
 	min,
@@ -60,9 +60,11 @@ function QuantityField({
 	error,
 	hint,
 	index,
+	label = "Cantidad",
 	onChange,
 }: {
 	id: string;
+	label?: string;
 	value: string;
 	min: number;
 	max: number;
@@ -76,7 +78,7 @@ function QuantityField({
 	return (
 		<div className="k-fld k-rv" style={rise(index)}>
 			<label className="k-lbl" htmlFor={id}>
-				Cantidad
+				{label}
 			</label>
 			<div className="k-st">
 				<button type="button" aria-label="Menos una" onClick={() => step(-1)}>

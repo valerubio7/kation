@@ -18,12 +18,19 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
 	);
 }
 
-export async function post<T>(url: string, body: unknown) {
+export async function send<T>(
+	method: "POST" | "PUT" | "PATCH",
+	url: string,
+	body: unknown,
+) {
 	const res = await fetch(url, {
-		method: "POST",
+		method,
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify(body),
 	});
 	const data = await res.json().catch(() => ({}));
 	return { ok: res.ok, status: res.status, data: data as T };
 }
+
+export const post = <T,>(url: string, body: unknown) =>
+	send<T>("POST", url, body);

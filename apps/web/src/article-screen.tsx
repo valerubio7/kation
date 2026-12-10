@@ -16,9 +16,15 @@ import {
 	type Size,
 	uploadErrorMessage,
 } from "./article";
+import {
+	LocationDialog,
+	OutletDialog,
+	VariantPopover,
+} from "./article-action-dialogs";
+import { variantLabel } from "./article-actions";
 import { ClassifyDialog, EntryDialog } from "./article-dialogs";
 import { Rail } from "./articles";
-import { Icon, shirt } from "./icon";
+import { Icon, pencil, shirt } from "./icon";
 import { prepareImage } from "./photo";
 import { tintFor } from "./tint";
 
@@ -172,12 +178,16 @@ function Groups({
 	groups,
 	selected,
 	swatchOf,
+	editing,
 	onSelect,
+	onEdit,
 }: {
 	groups: Group[];
 	selected?: Group;
 	swatchOf: (color: string) => string;
+	editing?: string;
 	onSelect: (id: string) => void;
+	onEdit: (variantId: string) => void;
 }) {
 	if (!groups.length)
 		return (
@@ -188,35 +198,50 @@ function Groups({
 		);
 	return (
 		<div className="k-groups">
-			{groups.map((g) => {
-				const on = g.id === selected?.id;
-				return (
+			{groups.map((g) => (
+				// The whole card selects the group with a click; the keyboard path is the
+				// header button (its click bubbles up here). The pencils stop the click.
+				// biome-ignore lint/a11y/noStaticElementInteractions: see above
+				// biome-ignore lint/a11y/useKeyWithClickEvents: see above
+				<div key={g.id} className="k-gr" onClick={() => onSelect(g.id)}>
 					<button
 						type="button"
-						key={g.id}
-						className="k-gr"
-						aria-pressed={on}
-						onClick={() => onSelect(g.id)}
+						className="k-gh"
+						aria-pressed={g.id === selected?.id}
+						aria-label={`Ver la foto de ${groupLabel(g)}`}
 					>
-						<span className="k-gh">
-							<i style={{ background: swatchOf(g.color) }} />
-							<span className="k-gn">
-								{g.color}
-								{g.description && <small>“{g.description}”</small>}
-							</span>
+						<i style={{ background: swatchOf(g.color) }} />
+						<span className="k-gn">
+							{g.color}
+							{g.description && <small>“{g.description}”</small>}
 						</span>
-						{g.variants.map((v) => (
-							<span className="k-gv" key={v.id}>
-								<span className="k-gv__sz">
-									{v.size}
-									<span>{equivalentsText(v.sizeEquivalents)}</span>
-								</span>
-								<span className="k-gv__q k-num">{v.quantity}</span>
-							</span>
-						))}
 					</button>
-				);
-			})}
+					{g.variants.map((v) => (
+						<div className="k-gv" key={v.id}>
+							<span className="k-gv__sz">
+								{v.size}
+								<span>{equivalentsText(v.sizeEquivalents)}</span>
+							</span>
+							<span className="k-gv__q k-num">{v.quantity}</span>
+							<button
+								type="button"
+								className="k-gv__pen"
+								data-pencil={v.id}
+								title="Corregir o pasar al outlet"
+								aria-haspopup="dialog"
+								aria-expanded={editing === v.id}
+								aria-label={`Corregir o pasar al outlet ${variantLabel(v)}: ahora ${v.quantity}`}
+								onClick={(e) => {
+									e.stopPropagation();
+									onEdit(v.id);
+								}}
+							>
+								<Icon>{pencil}</Icon>
+							</button>
+						</div>
+					))}
+				</div>
+			))}
 		</div>
 	);
 }
@@ -258,9 +283,12 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 		const t = setTimeout(() => setToast(""), 3600);
 		return () => clearTimeout(t);
 	}, [toast]);
-	const [dialog, setDialog] = useState<"classify" | "entry" | null>(null);
+	const [dialog, setDialog] = useState<
+		"classify" | "entry" | "outlet" | "location" | null
+	>(null);
+	const [editId, setEditId] = useState<string>();
 	const [opener, setOpener] = useState<HTMLElement | null>(null);
-	const open = (which: "classify" | "entry", button: HTMLElement) => {
+	const open = (which: NonNullable<typeof dialog>, button: HTMLElement) => {
 		setOpener(button);
 		setDialog(which);
 	};
@@ -269,6 +297,13 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 			queryClient.invalidateQueries({ queryKey: ["article", id] }),
 			queryClient.invalidateQueries({ queryKey: ["articles"] }),
 		]);
+
+	// After a save: close, refresh the article and the list, tell the user.
+	const saved = async (message: string) => {
+		setDialog(null);
+		await refresh();
+		setToast(message);
+	};
 
 	async function sendPhoto(file: File) {
 		const colorId = colors.find((c) => c.name === selected?.color)?.id;
@@ -362,7 +397,21 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 								{data.name}
 							</h2>
 							<p className="k-dmeta">
-								Ubicación {data.location} · Ingresó {formatDate(data.enteredOn)}
+								<button
+									type="button"
+									className="k-locb"
+									data-location
+									aria-haspopup="dialog"
+									aria-label={`Cambiar la ubicación: ahora ${data.location}`}
+									onClick={(e) => open("location", e.currentTarget)}
+								>
+									<span>
+										Ubicación <b>{data.location}</b>
+									</span>
+									<Icon>{pencil}</Icon>
+								</button>
+								<span aria-hidden="true"> · </span>
+								Ingresó {formatDate(data.enteredOn)}
 							</p>
 							<div className="k-kv">
 								<div className="k-kv__m">
@@ -373,10 +422,18 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 									<small>A la venta</small>
 									<b className="k-num">{data.stock}</b>
 								</div>
-								<div className="k-kv__r">
+								<button
+									type="button"
+									className="k-kv__r"
+									data-outlet
+									aria-haspopup="dialog"
+									aria-label={`Corregir el outlet: ahora ${data.outletQuantity}`}
+									onClick={(e) => open("outlet", e.currentTarget)}
+								>
 									<small>Outlet</small>
 									<b className="k-num">{data.outletQuantity}</b>
-								</div>
+									<Icon>{pencil}</Icon>
+								</button>
 							</div>
 							{nothing && (
 								<p className="k-dcol__muted" id="k-nothing">
@@ -395,6 +452,8 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 								groups={groups}
 								selected={selected}
 								swatchOf={swatchOf}
+								editing={editId}
+								onEdit={setEditId}
 								onSelect={(g) => {
 									setSelectedId(g);
 									// Another group, another upload: drop the old error.
@@ -452,6 +511,32 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 					setDialog(null);
 					await refresh();
 					setToast(`Cargaste ${quantity} sin clasificar.`);
+				}}
+			/>
+			<OutletDialog
+				open={dialog === "outlet"}
+				opener={opener}
+				article={data}
+				onClose={() => setDialog(null)}
+				onDone={saved}
+			/>
+			<LocationDialog
+				open={dialog === "location"}
+				opener={opener}
+				article={data}
+				onClose={() => setDialog(null)}
+				onDone={saved}
+			/>
+			<VariantPopover
+				article={data}
+				variant={data.variants.find((v) => v.id === editId)}
+				swatch={swatchOf(
+					data.variants.find((v) => v.id === editId)?.color ?? "",
+				)}
+				onClose={() => setEditId(undefined)}
+				onDone={(message) => {
+					setEditId(undefined);
+					void saved(message);
 				}}
 			/>
 			<div className="k-toast" role="status">
