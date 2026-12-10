@@ -5,7 +5,8 @@ import {
 	Outlet,
 	redirect,
 } from "@tanstack/react-router";
-import { ArticlesScreen, PlaceholderScreen } from "./articles";
+import { ArticleScreen } from "./article-screen";
+import { ArticlesScreen } from "./articles";
 import { authClient } from "./auth";
 import { SignInScreen } from "./screens";
 
@@ -48,12 +49,18 @@ const homeRoute = createRoute({
 	},
 });
 
-// TEMPORARY: placeholder until the article screen is designed.
 const articleRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/articulos/$id",
 	beforeLoad: requireUser,
-	component: PlaceholderScreen,
+	component: function Article() {
+		return (
+			<ArticleScreen
+				id={articleRoute.useParams().id}
+				name={articleRoute.useRouteContext().user.name}
+			/>
+		);
+	},
 });
 
 export const router = createRouter({

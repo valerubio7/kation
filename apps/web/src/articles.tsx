@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "./auth";
-import { Icon } from "./icon";
+import { Icon, shirt } from "./icon";
 import { NewArticleDialog } from "./new-article-dialog";
 import { articleToOpen } from "./search";
 import { tintFor } from "./tint";
@@ -44,10 +44,6 @@ function Dots({ colors }: { colors: Article["colors"] }) {
 		</span>
 	);
 }
-
-const shirt = (
-	<path d="M8 3l-5 3 2.5 4L8 9v12h8V9l2.5 1L21 6l-5-3a4 4 0 0 1-8 0z" />
-);
 
 // No categories exist, so every article without a photo shows the same garment.
 function Thumb({ a }: { a: Article }) {
@@ -145,7 +141,7 @@ function UserMenu({ name }: { name: string }) {
 	);
 }
 
-function Rail({ name }: { name: string }) {
+export function Rail({ name }: { name: string }) {
 	return (
 		<aside className="k-side">
 			<Link
@@ -390,17 +386,5 @@ export function ArticlesScreen({ name, q }: { name: string; q: string }) {
 				)}
 			</div>
 		</div>
-	);
-}
-
-// TEMPORARY: stand-in until the article screens are designed.
-export function PlaceholderScreen() {
-	return (
-		<main className="k-screen">
-			<p className="k-screen__line">Esta pantalla todavía no está diseñada.</p>
-			<Link to="/" className="k-btn k-btn--ghost">
-				Volver
-			</Link>
-		</main>
 	);
 }

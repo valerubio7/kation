@@ -388,7 +388,7 @@
 	display: none;
 }
 .k-sgo:hover .k-tip,
-.k-sgo:focus-within .k-tip {
+.k-sgo:has(input:focus-visible) .k-tip {
 	opacity: 1;
 	transform: none;
 }
@@ -397,4 +397,10 @@
 		transition: none;
 		transform: none;
 	}
+}
+
+/* Hovering one chip hides the others' tooltips (even a keyboard-focused one). */
+.k-sg:hover .k-sgo:not(:hover) .k-tip {
+	opacity: 0;
+	transform: translateY(-4px);
 }
