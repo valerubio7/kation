@@ -13,6 +13,13 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import {
+	DELIVERIES,
+	IVA_CONDITIONS,
+	MOVEMENT_KINDS,
+	MOVEMENT_STATUSES,
+	PROVINCES,
+} from "../../modules/clients/catalog";
 import { SIZE_TYPES, SIZES } from "../../modules/stock/sizes";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -97,6 +104,8 @@ const sizePairs = sql.raw(
 	`(${SIZES.map((s) => `('${s.type}', '${s.name}')`).join(", ")})`,
 );
 const sizeTypes = sql.raw(`(${SIZE_TYPES.map((t) => `'${t}'`).join(", ")})`);
+const inList = (values: readonly string[]) =>
+	sql.raw(`(${values.map((v) => `'${v}'`).join(", ")})`);
 
 export const colors = pgTable(
 	"colors",
@@ -300,4 +309,136 @@ export const whatsappMessages = pgTable(
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [index("whatsapp_messages_user_id_idx").on(t.userId)],
+);
+
+// "Alta por completar" is not stored: it is computed from the nullable columns.
+export const clients = pgTable(
+	"clients",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		// Full name in one field.
+		name: text().notNull(),
+		// 549 + 10 digits.
+		phone: text().notNull(),
+		// Lowercase, without @.
+		tiktokUser: text("tiktok_user").notNull(),
+		// 11 digits with a valid check digit; the DNI is derived, never stored.
+		cuit: text(),
+		ivaCondition: text("iva_condition"),
+		province: text(),
+		locality: text(),
+		postalCode: text("postal_code"),
+		delivery: text(),
+		transportId: uuid("transport_id").references(() => transports.id, {
+			onDelete: "restrict",
+		}),
+		// Branch or home address, only when delivery is shipping.
+		shippingDestination: text("shipping_destination"),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [
+		unique("clients_phone_unique").on(t.phone),
+		unique("clients_tiktok_user_unique").on(t.tiktokUser),
+		check("clients_name_check", sql`trim(${t.name}) <> ''`),
+		check("clients_phone_format", sql`${t.phone} ~ '^549[0-9]{10}$'`),
+		check(
+			"clients_tiktok_user_format",
+			sql`${t.tiktokUser} ~ '^[a-z0-9._]{2,24}$'`,
+		),
+		check("clients_cuit_format", sql`${t.cuit} ~ '^[0-9]{11}$'`),
+		check(
+			"clients_iva_condition_check",
+			sql`${t.ivaCondition} in ${inList(IVA_CONDITIONS.map((c) => c.value))}`,
+		),
+		check("clients_province_check", sql`${t.province} in ${inList(PROVINCES)}`),
+		check(
+			"clients_delivery_check",
+			sql`${t.delivery} in ${inList(DELIVERIES)}`,
+		),
+		check(
+			"clients_locality_check",
+			sql`${t.locality} is null or trim(${t.locality}) <> ''`,
+		),
+		check(
+			"clients_postal_code_check",
+			sql`${t.postalCode} is null or trim(${t.postalCode}) <> ''`,
+		),
+		// Transport and destination only make sense for shipping.
+		check(
+			"clients_shipping_only",
+			sql`${t.delivery} = 'shipping' or (${t.transportId} is null and ${t.shippingDestination} is null)`,
+		),
+		check(
+			"clients_shipping_destination_check",
+			sql`${t.shippingDestination} is null or trim(${t.shippingDestination}) <> ''`,
+		),
+	],
+);
+
+// Deposits (seña), payments and refunds: whole pesos above 0. A refund is
+// created credited. Nothing is edited or deleted; a movement is voided with a
+// reason. The balance is computed from these rows, never stored.
+export const moneyMovements = pgTable(
+	"money_movements",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		kind: text().notNull(),
+		clientId: uuid("client_id")
+			.notNull()
+			.references(() => clients.id, { onDelete: "restrict" }),
+		amount: integer().notNull(),
+		// Cash has no bank account and no operation number: both stay NULL.
+		method: text().notNull().default("transfer"),
+		bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id, {
+			onDelete: "restrict",
+		}),
+		date: date()
+			.notNull()
+			.default(
+				sql`(now() at time zone 'America/Argentina/Buenos_Aires')::date`,
+			),
+		operationNumber: text("operation_number"),
+		status: text().notNull().default("pending"),
+		voidedAt: timestamptz("voided_at"),
+		voidReason: text("void_reason"),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [
+		index("money_movements_client_id_idx").on(t.clientId),
+		// Unique across the three kinds among live movements: a voided payment
+		// is loaded again with the same number (S21).
+		uniqueIndex("money_movements_operation_unique")
+			.on(sql`lower(${t.operationNumber})`)
+			.where(sql`${t.voidedAt} is null`),
+		check(
+			"money_movements_kind_check",
+			sql`${t.kind} in ${inList(MOVEMENT_KINDS)}`,
+		),
+		check(
+			"money_movements_status_check",
+			sql`${t.status} in ${inList(MOVEMENT_STATUSES)}`,
+		),
+		check("money_movements_amount_check", sql`${t.amount} > 0`),
+		check(
+			"money_movements_operation_number_check",
+			sql`trim(${t.operationNumber}) <> ''`,
+		),
+		check(
+			"money_movements_method_check",
+			sql`(${t.method} = 'transfer' and ${t.bankAccountId} is not null and ${t.operationNumber} is not null) or (${t.method} = 'cash' and ${t.bankAccountId} is null and ${t.operationNumber} is null)`,
+		),
+		// Cash is in the till when it is registered.
+		check(
+			"money_movements_cash_credited",
+			sql`${t.method} <> 'cash' or ${t.status} = 'credited'`,
+		),
+		check(
+			"money_movements_refund_credited",
+			sql`${t.kind} <> 'refund' or ${t.status} = 'credited'`,
+		),
+		check(
+			"money_movements_void_check",
+			sql`(${t.voidedAt} is null and ${t.voidReason} is null) or (${t.voidedAt} is not null and coalesce(trim(${t.voidReason}), '') <> '')`,
+		),
+	],
 );

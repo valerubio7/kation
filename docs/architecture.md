@@ -30,6 +30,7 @@ kation/
 │   ├── api/          # entrada HTTP: traduce pedidos en acciones, sin reglas de negocio
 │   └── web/          # pantallas del equipo
 ├── modules/
+│   ├── clients/      # Clientas: datos, movimientos de plata (seña, pago, devolución; por transferencia o en efectivo) y saldo calculado
 │   ├── settings/     # Ajustes: montos (compra mínima, envío gratis, seña), cuentas bancarias y transportes
 │   ├── whatsapp/     # eco de audios: transcribe lo que manda el equipo por WhatsApp
 │   └── <modulo>/     # un tema del negocio; plano al inicio, capas cuando crezca

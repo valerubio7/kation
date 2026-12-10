@@ -1,6 +1,7 @@
 import { join, normalize } from "node:path";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { clientsRoutes } from "../../modules/clients/routes";
 import { settingsRoutes } from "../../modules/settings/routes";
 import { stockRoutes } from "../../modules/stock/routes";
 import { handleWebhook } from "../../modules/whatsapp/whatsapp";
@@ -11,6 +12,7 @@ export const app = new Hono();
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api/stock", stockRoutes);
 app.route("/api/settings", settingsRoutes);
+app.route("/api/clients", clientsRoutes);
 
 // WAHA calls this; it is authenticated by its HMAC signature, not a session.
 // The size cap runs first: the signature check has to read the whole body.
