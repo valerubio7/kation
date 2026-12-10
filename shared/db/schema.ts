@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQLWrapper, sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
@@ -121,6 +121,63 @@ export const locations = pgTable(
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [uniqueIndex("locations_name_unique").on(sql`lower(${t.name})`)],
+);
+
+// Money is whole pesos, always above 0. One row, one column per amount; an
+// amount is NULL (or the row missing) until someone sets it.
+export const settings = pgTable(
+	"settings",
+	{
+		// Always true: the primary key leaves room for a single row.
+		id: boolean().primaryKey().default(true),
+		minimumOrder: integer("minimum_order"),
+		freeShippingFrom: integer("free_shipping_from"),
+		deposit: integer(),
+	},
+	(t) => [
+		check("settings_single_row", sql`${t.id}`),
+		check("settings_minimum_order_check", sql`${t.minimumOrder} > 0`),
+		check("settings_free_shipping_from_check", sql`${t.freeShippingFrom} > 0`),
+		check("settings_deposit_check", sql`${t.deposit} > 0`),
+	],
+);
+
+export const bankAccounts = pgTable(
+	"bank_accounts",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		// Lowercase alias (6-20 of a-z 0-9 . -) or a 22-digit CBU.
+		alias: text().notNull(),
+		holder: text().notNull(),
+		active: boolean().notNull().default(false),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [
+		unique("bank_accounts_alias_unique").on(t.alias),
+		// At most one active account, enforced by the database.
+		uniqueIndex("bank_accounts_one_active")
+			.on(t.active)
+			.where(sql`${t.active}`),
+		check(
+			"bank_accounts_alias_format",
+			sql`${t.alias} ~ '^[0-9]{22}$' or (${t.alias} ~ '^[a-z0-9.-]{6,20}$' and ${t.alias} !~ '^[0-9]+$')`,
+		),
+		check("bank_accounts_holder_check", sql`trim(${t.holder}) <> ''`),
+	],
+);
+
+// Name without case, accents or repeated spaces: "via  cargo" is "Vía Cargo".
+export const transportKey = (name: SQLWrapper) =>
+	sql`lower(regexp_replace(translate(trim(${name}), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun'), '\\s+', ' ', 'g'))`;
+
+export const transports = pgTable(
+	"transports",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		name: text().notNull(),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [uniqueIndex("transports_name_unique").on(transportKey(t.name))],
 );
 
 export const articles = pgTable(

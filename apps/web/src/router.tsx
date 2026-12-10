@@ -9,6 +9,7 @@ import { ArticleScreen } from "./article-screen";
 import { ArticlesScreen } from "./articles";
 import { authClient } from "./auth";
 import { SignInScreen } from "./screens";
+import { SettingsScreen } from "./settings-screen";
 
 const rootRoute = createRootRoute({ component: Outlet });
 
@@ -63,8 +64,22 @@ const articleRoute = createRoute({
 	},
 });
 
+const settingsRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/ajustes",
+	beforeLoad: requireUser,
+	component: function Settings() {
+		return <SettingsScreen name={settingsRoute.useRouteContext().user.name} />;
+	},
+});
+
 export const router = createRouter({
-	routeTree: rootRoute.addChildren([signInRoute, homeRoute, articleRoute]),
+	routeTree: rootRoute.addChildren([
+		signInRoute,
+		homeRoute,
+		articleRoute,
+		settingsRoute,
+	]),
 });
 
 declare module "@tanstack/react-router" {

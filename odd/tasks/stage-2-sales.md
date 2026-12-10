@@ -40,25 +40,31 @@ Primero se define todo con la usuaria, de a tandas; después se diseña pantalla
 - S34 Cerrar el vivo: "Cerrar vivo" muestra la lista de pedidos del vivo (clienta, prendas, total), que se pueden abrir para revisar; con "Aceptar" el vivo se cierra y los precios del vivo dejan de valer (L21 "si").
 - S35 Resumen del cierre: total vendido y lista de descuentos (artículo, precio de lista, precio del vivo, porcentaje), guardado en el vivo (L21 "si").
 - S36 La boleta queda fuera por ahora: "luego vemos como armamos la boleta, no e surgente"; "es un pdf q se deberia enviar automaticamente pero lo dejamos para mas adelante" (L21).
+- S37 Acreditar es manual por ahora (S25); verificar con la API de Mercado Pago queda para el futuro: "la idea es verificar con la api de mercado pago pero por ahora es manual porque es una tarea futura esa" (L24).
+- S38 Ficha de la clienta con botón WhatsApp (abre su chat) y lista de clientas con buscador (nombre, teléfono, @tiktok) y filtros Todas / Deben / A favor / Alta por completar (L24).
+- S39 Los datos de la clienta se editan desde su ficha con un lápiz (L24).
+- S40 Precios del artículo opcionales al crearlo; cada uno por separado ("Sin precio" si falta) (L28 "si los precios son opcionales").
+- S41 Cuenta bancaria: alias de 6 a 20 letras, números, puntos o guiones, o CBU de exactamente 22 números; una cuenta nueva no queda activa sola ("Usar esta"); montos de Ajustes mayores a 0, sin relación entre ellos (L28 "si").
+- S42 Sin valores iniciales: "no hacen falta valores iniciales" (L31). Los montos de Ajustes arrancan sin definir y los catálogos de cuentas y transportes, vacíos. Reemplaza L30 punto 5 y "viene con Vía Cargo y Correo Argentino" de S12.
 - S12 Catálogo de transportes como el de colores: viene con Vía Cargo y Correo Argentino y cualquier usuario agrega otro desde la app (L6 "si").
 
 ## Tasks
 
-| ID | Specs | Tarea | Ruta | Commit |
-| -- | ----- | ----- | ---- | ------ |
-| T1 | — | Definición con la usuaria (L1-L21) | inline | — |
-| T2 | S1, S2 | Artículos: precio de lista y precio de outlet | — | — |
-| T3 | S12, S18, S23, S26 | Ajustes: compra mínima, envío gratis, seña, cuentas bancarias (con la activa) y transportes | — | — |
-| T4 | S7-S11 | Clientas: alta rápida y ficha con los datos para completar | — | — |
-| T5 | S10, S19-S22, S24 | Cuenta de la clienta: registrar pago (la seña es el primero), comprobante repetido, anular, devolución, acreditado | — | — |
-| T6 | S3-S6, S13-S17 | Vivo: abrir, prenda en pantalla, caja de texto, precio del vivo, reserva, agotado | — | — |
-| T7 | S27-S31 | Pedido: cambios, Pidió cerrar, Listo calculado, cancelar, despachar una parte | — | — |
-| T8 | S25, S33 | Pendientes: las cuatro listas | — | — |
-| T9 | S34, S35 | Cierre del vivo y su resumen | — | — |
+| ID  | Specs                   | Tarea                                                                                                                                   | Ruta   | Commit |
+| --- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ |
+| T1  | —                       | Definición con la usuaria (L1-L21)                                                                                                      | inline | —      |
+| T2  | S1, S2, S40             | Artículos: precio de lista y precio de outlet según `design/lenguaje/15-precios-articulo.html`                                          | worker | —      |
+| T3  | S12, S18, S23, S26, S41 | Ajustes según `design/lenguaje/14-ajustes.html` (B): compra mínima, envío gratis, seña, cuentas bancarias (con la activa) y transportes | worker | —      |
+| T4  | S7-S11                  | Clientas: alta rápida y ficha con los datos para completar                                                                              | —      | —      |
+| T5  | S10, S19-S22, S24       | Cuenta de la clienta: registrar pago (la seña es el primero), comprobante repetido, anular, devolución, acreditado                      | —      | —      |
+| T6  | S3-S6, S13-S17          | Vivo: abrir, prenda en pantalla, caja de texto, precio del vivo, reserva, agotado                                                       | —      | —      |
+| T7  | S27-S31                 | Pedido: cambios, Pidió cerrar, Listo calculado, cancelar, despachar una parte                                                           | —      | —      |
+| T8  | S25, S33                | Pendientes: las cuatro listas                                                                                                           | —      | —      |
+| T9  | S34, S35                | Cierre del vivo y su resumen                                                                                                            | —      | —      |
 
 Cada pantalla se diseña y se aprueba antes de programarla (L27 de la etapa 1).
 
-Orden para construir (L1, L6): Clientas con su cuenta y cobro → Vivo (con pedido y reserva) → Cambios, cancelar, Pendientes y cierre del vivo.
+Orden para construir (L26): 1 Ajustes (T3) y precios del artículo (T2), que no dependen de nada → 2 Clientas completa (T4 + T5) → 3 Vivo (T6) → 4 Pedido, Pendientes y cierre (T7-T9).
 
 ## Log
 
@@ -83,3 +89,14 @@ Orden para construir (L1, L6): Clientas con su cuenta y cobro → Vivo (con pedi
 - L19 "1. bueno 2. bueno 3. por ahora no 4. si 5. por ahora no 6. si". Tanda 6 cerrada: S33.
 - L20 Tanda 7 (cierre del vivo y boleta) propuesta: 1 cerrar el vivo, 2 resumen del cierre, 3 qué trae la boleta, 4 copiar o abrir WhatsApp.
 - L21 "1. si 2. si 3. luego vemos como armamos la boleta, no e surgente 4. no, es un pdf q se deberia enviar automaticamente pero lo dejamos para mas adelante". Tanda 7 cerrada: S34-S36. Definición cerrada; tareas T2-T9.
+- L22 "dale arranca": definición commiteada (`f7d6f8f`) y se diseña Clientas (T4, T5). Propuesta `design/lenguaje/12-clientas.html`: A lista fija + ficha en columna noche (recomendada), B lista ancha + ficha en página propia, C ficha como panel sobre la lista; diálogos compartidos (alta rápida con la seña, registrar pago con el error de número repetido, registrar devolución, anular con motivo) y teléfono (390 px, versión A). Pendiente de elección; sin código.
+- L23 "/home/valerubio7/Downloads/Kation-clientas.html siento q deberia ser algo mas parecido a eso junto al estilo que venimos manejando". 12 rechazado. Referencia copiada a `design/referencias/kation-clientas.html`. Propuesta `design/lenguaje/13-clientas.html` siguiendo su estructura (lista con filas; ficha con bloque naranja de la clienta y acciones, bloques Debe / Por acreditar / Pedido abierto y tarjeta Cuenta). Sin dibujar lo que ninguna spec cubre.
+- L24 Sobre lo de la referencia: Mercado Pago "la idea es verificar con la api de mercado pago pero por ahora es manual porque es una tarea futura esa"; extras: "Botón WhatsApp en la ficha, Buscador y filtros en la lista" y "los colores, la ui pero adaptandola a lo que ya venimos haciendo"; editar datos: "Sí, con un lápiz (recomendado)". Sin ciudad en el alta rápida ni alta completa de una vez.
+- L25 Sobre 13 actualizado: "empeza solo implmentando la lista". Se consultaron las decisiones técnicas de la lista; la lista dependía de cosas que no existen (compras, pagos, seña, transportes).
+- L26 "entonces no conviene empezar a programar con algo q no requiera algo qya existe?". Nuevo orden por dependencias: Ajustes y precios → Clientas completa → Vivo → resto. "dale vamos con 1": se diseñan Ajustes (T3) y los precios del artículo (T2).
+- L27 Propuestas `design/lenguaje/14-ajustes.html` (A una columna, B montos como tarjetas y catálogos lado a lado) y `design/lenguaje/15-precios-articulo.html` (dos campos opcionales en Nuevo artículo; panel "Lista / Outlet" con lápiz en el artículo). Supuestos: precios opcionales, validación de alias o CBU, cuenta nueva no activa, montos mayores a 0.
+- L28 "14.B pero trata q al editar el numero no cambie tanto porque se ve feo, al clikear editar q se siga viendo similar, nose si entendes. 15. si m gusta 1. si los precios son opcionales 2. si 3. si 4. si recorda las animaciones o transiciones fluidas y bonitas q venimos usando". 15 aprobado; 14 B elegido, a ajustar.
+- L29 Sobre 14 ajustado (solo B, editar en el lugar sin cambiar la tarjeta, animaciones): "dale si". 14 y 15 aprobados.
+- L30 Decisiones técnicas de T3 y T2 propuestas: 1 plata en pesos enteros mayores a 0; 2 tabla `settings` de una sola fila con una columna por monto; 3 tabla `bank_accounts` (alias o CBU único, titular, activa) con una sola activa garantizada por la base y "Usar esta" en un solo paso; 4 tabla `transports` con nombre único sin importar mayúsculas, como ubicaciones; 5 montos ($70.000, $250.000, $50.000) y transportes Vía Cargo y Correo Argentino cargados al crear la base, no en los datos de ejemplo; 6 precio de lista y de outlet como columnas opcionales del artículo; 7 módulo `modules/settings`, precios en `modules/stock`, pantalla Ajustes en la barra lateral; 8 dos commits (Ajustes, precios) mostrados antes de commitear. Respuesta: "dale".
+- L31 T3 programada por un worker (sin commit): tablas `settings`, `bank_accounts`, `transports`; módulo `modules/settings`; pantalla Ajustes; 216 pruebas, `bun run check` pasa; `bun run db:reset` vació la base local. Mientras tanto: "no hacen falta valores iniciales". Se sacan los valores iniciales.
+- L32 T3 sin valores iniciales (sin commit): montos en NULL hasta que se cargan ("Sin definir"), catálogos vacíos con su texto de vacío, "Usar esta" simultáneo da 409 con mensaje. RED (base nueva sin montos; guardar uno deja los otros sin definir; dos "Usar esta" a la vez), GREEN 218 pruebas, `bun run check` pasa. Diferencias con 14: en teléfono queda el riel (no barra de abajo) como en Artículos; el aviso sale abajo como el resto de la app. Por confirmar: la primera cuenta no queda activa sola (S41 literal).

@@ -141,7 +141,13 @@ function UserMenu({ name }: { name: string }) {
 	);
 }
 
-export function Rail({ name }: { name: string }) {
+export function Rail({
+	name,
+	current = "articles",
+}: {
+	name: string;
+	current?: "articles" | "settings";
+}) {
 	return (
 		<aside className="k-side">
 			<Link
@@ -156,7 +162,7 @@ export function Rail({ name }: { name: string }) {
 				to="/"
 				search={{}}
 				className="k-nav"
-				aria-current="page"
+				aria-current={current === "articles" ? "page" : undefined}
 				aria-label="Artículos"
 				data-tip="Artículos"
 			>
@@ -166,6 +172,20 @@ export function Rail({ name }: { name: string }) {
 				</Icon>
 			</Link>
 			<span className="k-side__sp" />
+			<Link
+				to="/ajustes"
+				className="k-nav"
+				aria-current={current === "settings" ? "page" : undefined}
+				aria-label="Ajustes"
+				data-tip="Ajustes"
+			>
+				<Icon>
+					<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+					<circle cx="15" cy="6" r="2" />
+					<circle cx="9" cy="12" r="2" />
+					<circle cx="17" cy="18" r="2" />
+				</Icon>
+			</Link>
 			<UserMenu name={name} />
 		</aside>
 	);
