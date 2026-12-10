@@ -72,18 +72,19 @@ test("an unknown /api path stays a JSON 404", async () => {
 // Real Better Auth flow; only Google's token endpoint is stubbed.
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
-// These tests empty the users table.
+// These tests only touch users with a @kation-test.invalid email.
 if (nonLocalHost(url)) throw new Error("Tests only run on a local database.");
 const sql = postgres(url);
+const mine = sql`email like '%@kation-test.invalid'`;
 beforeAll(async () => {
-	await sql`delete from users`;
+	await sql`delete from users where ${mine}`;
 	stubGoogleToken();
 });
 
 afterAll(async () => {
 	rmSync(web, { recursive: true });
 	restoreFetch();
-	await sql`delete from users`;
+	await sql`delete from users where ${mine}`;
 	await sql.end();
 });
 
@@ -91,13 +92,13 @@ const signInWithGoogle = (c: Record<string, unknown>) => signIn(app, c);
 
 const counts = async () =>
 	(
-		await sql`select (select count(*) from users)::int as users, (select count(*) from sessions)::int as sessions`
+		await sql`select (select count(*) from users where ${mine})::int as users, (select count(*) from sessions where user_id in (select id from users where ${mine}))::int as sessions`
 	)[0];
 
 test("an email not in users cannot sign in or create a user", async () => {
 	const res = await signInWithGoogle({
 		sub: "g1",
-		email: "stranger@gmail.com",
+		email: "stranger@kation-test.invalid",
 		email_verified: true,
 		name: "Stranger",
 	});
@@ -106,10 +107,10 @@ test("an email not in users cannot sign in or create a user", async () => {
 });
 
 test("a pre-loaded verified user signs in, case-insensitively, without a new user", async () => {
-	await sql`insert into users (name, email, email_verified) values ('Ada', 'ada@example.com', true)`;
+	await sql`insert into users (name, email, email_verified) values ('Ada', 'ada@kation-test.invalid', true)`;
 	const res = await signInWithGoogle({
 		sub: "g2",
-		email: "Ada@Example.COM",
+		email: "Ada@Kation-Test.INVALID",
 		email_verified: true,
 		name: "Ada",
 	});
@@ -121,11 +122,11 @@ test("a pre-loaded verified user signs in, case-insensitively, without a new use
 });
 
 test("a pre-loaded user without a verified email does not link", async () => {
-	await sql`delete from users`;
-	await sql`insert into users (name, email, email_verified) values ('Bob', 'bob@example.com', false)`;
+	await sql`delete from users where ${mine}`;
+	await sql`insert into users (name, email, email_verified) values ('Bob', 'bob@kation-test.invalid', false)`;
 	const res = await signInWithGoogle({
 		sub: "g3",
-		email: "bob@example.com",
+		email: "bob@kation-test.invalid",
 		email_verified: true,
 		name: "Bob",
 	});
@@ -142,7 +143,7 @@ test("email and password sign-up is disabled", async () => {
 			origin: "http://localhost:3100",
 		},
 		body: JSON.stringify({
-			email: "e@example.com",
+			email: "e@kation-test.invalid",
 			password: "password1234",
 			name: "E",
 		}),

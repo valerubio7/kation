@@ -23,9 +23,13 @@ const { app } = await import("../../apps/api/server");
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
-// These tests empty the users table.
+// These tests only touch rows of their own test user (fake email and phone).
 if (nonLocalHost(url)) throw new Error("Tests only run on a local database.");
 const sql = postgres(url);
+
+const EMAIL = "wa-test@kation-test.invalid";
+const wipe = () =>
+	sql`delete from whatsapp_messages where user_id in (select id from users where email = ${EMAIL})`;
 
 const GROQ = "https://api.groq.com/openai/v1/audio/transcriptions";
 const realFetch = globalThis.fetch;
@@ -44,12 +48,12 @@ let groqRaw: string | null = null;
 let groqBodyError = false;
 
 beforeAll(async () => {
-	await sql`delete from users`;
+	await sql`delete from users where email = ${EMAIL}`;
 });
 beforeEach(async () => {
-	await sql`delete from whatsapp_messages`;
-	await sql`delete from users`;
-	await sql`insert into users (name, email, phone) values ('Ada', 'ada@example.com', '5492604339734')`;
+	await wipe();
+	await sql`delete from users where email = ${EMAIL}`;
+	await sql`insert into users (name, email, phone) values ('Ada', ${EMAIL}, '5491100000001')`;
 	calls = [];
 	groqStatus = 200;
 	lidPn = null;
@@ -100,8 +104,8 @@ afterEach(() => {
 	globalThis.fetch = realFetch;
 });
 afterAll(async () => {
-	await sql`delete from whatsapp_messages`;
-	await sql`delete from users`;
+	await wipe();
+	await sql`delete from users where email = ${EMAIL}`;
 	await sql.end();
 });
 
@@ -134,11 +138,12 @@ const post = (body: unknown, signature?: string) => {
 };
 const header = (c: Call | undefined, name: string) =>
 	(c?.init?.headers as Record<string, string> | undefined)?.[name];
-const rows = async () => await sql`select * from whatsapp_messages`;
+const rows = async () =>
+	await sql`select m.* from whatsapp_messages m join users u on u.id = m.user_id where u.email = ${EMAIL}`;
 const bySuffix = (s: string) => calls.filter((c) => c.url.endsWith(s));
 
 test("a missing or wrong signature is 401 with no effect", async () => {
-	const body = hook({ from: "5492604339734@c.us", ...audio });
+	const body = hook({ from: "5491100000001@c.us", ...audio });
 	const raw = JSON.stringify(body);
 	const missing = await app.request("/webhooks/whatsapp", {
 		method: "POST",
@@ -162,14 +167,14 @@ test("a missing or wrong signature is 401 with no effect", async () => {
 
 test("own messages, groups and status broadcasts are ignored", async () => {
 	for (const p of [
-		{ from: "5492604339734@c.us", fromMe: true },
+		{ from: "5491100000001@c.us", fromMe: true },
 		{ from: "120363@g.us" },
 		{ from: "status@broadcast" },
 	]) {
 		expect((await post(hook({ ...p, ...audio }))).status).toBe(200);
 	}
 	expect(
-		(await post(hook({ from: "5492604339734@c.us" }, "message.ack"))).status,
+		(await post(hook({ from: "5491100000001@c.us" }, "message.ack"))).status,
 	).toBe(200);
 	expect(calls).toHaveLength(0);
 	expect(await rows()).toHaveLength(0);
@@ -210,10 +215,10 @@ async function expectTranscribed(from: string) {
 }
 
 test("a known sender by @c.us is transcribed and stored without a reply", () =>
-	expectTranscribed("5492604339734@c.us"));
+	expectTranscribed("5491100000001@c.us"));
 
 test("a known sender by @lid is resolved and transcribed", async () => {
-	lidPn = "5492604339734@c.us";
+	lidPn = "5491100000001@c.us";
 	await expectTranscribed("123@lid");
 	expect(calls[0]?.url).toBe(
 		"http://localhost:3010/api/default/lids/123%40lid",
@@ -222,16 +227,16 @@ test("a known sender by @lid is resolved and transcribed", async () => {
 });
 
 test("the Argentine mobile 9 is optional on either side", async () => {
-	await expectTranscribed("542604339734@c.us");
-	await sql`delete from whatsapp_messages`;
-	await sql`update users set phone = '542604339734'`;
+	await expectTranscribed("541100000001@c.us");
+	await wipe();
+	await sql`update users set phone = '541100000001' where email = ${EMAIL}`;
 	calls = [];
-	await expectTranscribed("5492604339734@c.us");
+	await expectTranscribed("5491100000001@c.us");
 });
 
 test("a text message from a known sender does nothing", async () => {
 	const res = await post(
-		hook({ from: "5492604339734@c.us", hasMedia: false, body: "hola" }),
+		hook({ from: "5491100000001@c.us", hasMedia: false, body: "hola" }),
 	);
 	expect(res.status).toBe(200);
 	const img = {
@@ -242,14 +247,14 @@ test("a text message from a known sender does nothing", async () => {
 		},
 	};
 	expect(
-		(await post(hook({ from: "5492604339734@c.us", ...img }))).status,
+		(await post(hook({ from: "5491100000001@c.us", ...img }))).status,
 	).toBe(200);
 	expect(calls).toHaveLength(0);
 	expect(await rows()).toHaveLength(0);
 });
 
 test("the same message twice is transcribed once", async () => {
-	const body = hook({ from: "5492604339734@c.us", ...audio });
+	const body = hook({ from: "5491100000001@c.us", ...audio });
 	expect((await post(body)).status).toBe(200);
 	expect((await post(body)).status).toBe(200);
 	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(1);
@@ -258,7 +263,7 @@ test("the same message twice is transcribed once", async () => {
 
 test("a Groq failure is 500 and leaves no row", async () => {
 	groqStatus = 500;
-	const body = hook({ from: "5492604339734@c.us", ...audio });
+	const body = hook({ from: "5491100000001@c.us", ...audio });
 	expect((await post(body)).status).toBe(500);
 	expect(await rows()).toHaveLength(0);
 	// WAHA retries: the same message now goes through.
@@ -267,7 +272,7 @@ test("a Groq failure is 500 and leaves no row", async () => {
 	expect(await rows()).toHaveLength(1);
 });
 
-const known = () => hook({ from: "5492604339734@c.us", ...audio });
+const known = () => hook({ from: "5491100000001@c.us", ...audio });
 const onlyRow = async () => {
 	const r = await rows();
 	expect(r).toHaveLength(1);
@@ -275,7 +280,7 @@ const onlyRow = async () => {
 };
 
 test("every outbound call has a 30 s timeout", async () => {
-	lidPn = "5492604339734@c.us";
+	lidPn = "5491100000001@c.us";
 	expect((await post(hook({ from: "1@lid", ...audio }))).status).toBe(200);
 	expect(calls).toHaveLength(3);
 	for (const c of calls) expect(c.init?.signal).toBeInstanceOf(AbortSignal);
@@ -359,7 +364,7 @@ test("a Groq 4xx is permanent, 429 is transient", async () => {
 	const row = await onlyRow();
 	expect(row?.text).toBeNull();
 	expect(row?.error).toBe("transcription failed: 400");
-	await sql`delete from whatsapp_messages`;
+	await wipe();
 	groqStatus = 429;
 	expect((await post(known())).status).toBe(500);
 	expect(await rows()).toHaveLength(0);
@@ -379,7 +384,7 @@ test("audio over 16 MB is a failed row without calling Groq", async () => {
 	expect((await onlyRow())?.error).toBe("audio too large");
 	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
 	// Also by the declared length, before reading the body.
-	await sql`delete from whatsapp_messages`;
+	await wipe();
 	mediaBody = "x";
 	mediaHeaders = { "content-length": String(16 * 1024 * 1024 + 1) };
 	expect((await post(known())).status).toBe(200);
@@ -407,7 +412,7 @@ test.each([
 	async (url) => {
 		const bad = { hasMedia: true, media: { url, mimetype: "audio/ogg" } };
 		expect(
-			(await post(hook({ from: "5492604339734@c.us", ...bad }))).status,
+			(await post(hook({ from: "5491100000001@c.us", ...bad }))).status,
 		).toBe(200);
 		expect((await onlyRow())?.error).toBe("invalid media path");
 		expect(calls).toHaveLength(0);

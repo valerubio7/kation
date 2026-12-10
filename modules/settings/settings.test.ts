@@ -34,8 +34,11 @@ async function clean() {
 	await sql`delete from bank_accounts where holder like ${`${P}%`}`;
 	await sql`delete from transports where name like ${`${P}%`}`;
 	// The real active account (if any) is restored once the test ones are gone.
-	if (originalActive)
-		await sql`update bank_accounts set active = (id = ${originalActive})`;
+	if (originalActive) {
+		// Two statements: one UPDATE can hit the one-active index mid-way.
+		await sql`update bank_accounts set active = false where active`;
+		await sql`update bank_accounts set active = true where id = ${originalActive}`;
+	}
 }
 
 beforeAll(async () => {
