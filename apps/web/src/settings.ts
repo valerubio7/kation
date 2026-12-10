@@ -1,9 +1,24 @@
 const INT_MAX = 2147483647;
 
+// null: nobody has set that amount yet.
+export type Amounts = {
+	minimumOrder: number | null;
+	freeShippingFrom: number | null;
+	deposit: number | null;
+};
+export type Account = {
+	id: string;
+	alias: string;
+	holder: string;
+	active: boolean;
+};
+export type Transport = { id: string; name: string };
+
 export const SAVE_ERROR = "No pudimos guardar. Probá de nuevo.";
 export const ADD_ERROR = "No pudimos agregar. Probá de nuevo.";
 
-const dotted = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+export const dotted = (digits: string) =>
+	digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 export const formatMoney = (n: number) => `$ ${dotted(String(n))}`;
 

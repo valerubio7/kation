@@ -1,26 +1,21 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Rail } from "./articles";
-import { FieldError, post, send } from "./form";
+import { FieldError, getJson, offline, post, send } from "./form";
 import { Icon, pencil } from "./icon";
 import {
+	type Account,
 	ADD_ERROR,
+	type Amounts,
 	formatCbu,
 	formatMoney,
 	parseAmount,
 	requestError,
 	SAVE_ERROR,
+	type Transport,
 	typedMoney,
 } from "./settings";
 
-// null: nobody has set that amount yet.
-type Amounts = {
-	minimumOrder: number | null;
-	freeShippingFrom: number | null;
-	deposit: number | null;
-};
-type Account = { id: string; alias: string; holder: string; active: boolean };
-type Transport = { id: string; name: string };
 type Field = keyof Amounts;
 type Failure = { error?: string; field?: string };
 
@@ -41,16 +36,6 @@ const VALUES: { field: Field; title: string; hint: string }[] = [
 		hint: "Es lo que se pide al dar de alta a una clienta nueva.",
 	},
 ];
-
-async function getJson<T>(url: string): Promise<T> {
-	const res = await fetch(url);
-	if (!res.ok) throw new Error(String(res.status));
-	return res.json();
-}
-
-// A request that never reached the server reads as a failure without a message;
-// `never` keeps the result typed as the real response.
-const offline = (): never => ({ ok: false, status: 0, data: {} }) as never;
 
 // What the field holds when editing starts: the amount, or an empty "$ ".
 const fieldText = (value: number | null) =>

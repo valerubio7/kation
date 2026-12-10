@@ -34,3 +34,14 @@ export async function send<T>(
 
 export const post = <T,>(url: string, body: unknown) =>
 	send<T>("POST", url, body);
+
+export async function getJson<T>(url: string): Promise<T> {
+	const res = await fetch(url);
+	if (!res.ok) throw new Error(String(res.status));
+	return res.json();
+}
+
+// A request that never reached the server reads as a failure without a message;
+// `never` keeps the result typed as the real response.
+export const offline = (): never =>
+	({ ok: false, status: 0, data: {} }) as never;

@@ -9,6 +9,7 @@ import "./styles/screen.css";
 import "./styles/dialog.css";
 import "./styles/article.css";
 import "./styles/settings.css";
+import "./styles/clients.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";

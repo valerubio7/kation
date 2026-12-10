@@ -8,6 +8,9 @@ import {
 import { ArticleScreen } from "./article-screen";
 import { ArticlesScreen } from "./articles";
 import { authClient } from "./auth";
+import { ClientScreen } from "./client-screen";
+import { ClientsScreen } from "./clients-screen";
+import { PendingScreen } from "./pending-screen";
 import { SignInScreen } from "./screens";
 import { SettingsScreen } from "./settings-screen";
 
@@ -73,11 +76,46 @@ const settingsRoute = createRoute({
 	},
 });
 
+const clientsRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/clientas",
+	beforeLoad: requireUser,
+	component: function Clients() {
+		return <ClientsScreen name={clientsRoute.useRouteContext().user.name} />;
+	},
+});
+
+const clientRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/clientas/$id",
+	beforeLoad: requireUser,
+	component: function Client() {
+		return (
+			<ClientScreen
+				id={clientRoute.useParams().id}
+				name={clientRoute.useRouteContext().user.name}
+			/>
+		);
+	},
+});
+
+const pendingRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/pendientes",
+	beforeLoad: requireUser,
+	component: function Pending() {
+		return <PendingScreen name={pendingRoute.useRouteContext().user.name} />;
+	},
+});
+
 export const router = createRouter({
 	routeTree: rootRoute.addChildren([
 		signInRoute,
 		homeRoute,
 		articleRoute,
+		clientsRoute,
+		clientRoute,
+		pendingRoute,
 		settingsRoute,
 	]),
 });

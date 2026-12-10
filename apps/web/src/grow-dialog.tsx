@@ -58,7 +58,10 @@ export function GrowDialog({
 		const button = opener?.isConnected
 			? opener
 			: document.querySelector<HTMLElement>(fallback);
-		if (open) r.querySelector("input")?.focus({ preventScroll: true });
+		if (open)
+			r.querySelector<HTMLElement>("input,select,textarea")?.focus({
+				preventScroll: true,
+			});
 		else button?.focus({ preventScroll: true });
 		let anim: Animation;
 		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -112,7 +115,7 @@ export function GrowDialog({
 				} else if (e.code === "Tab") {
 					const f = [
 						...e.currentTarget.querySelectorAll<HTMLElement>(
-							"button:not([disabled]),input:not([disabled])",
+							"button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])",
 						),
 					];
 					const a = f[0];
