@@ -268,6 +268,11 @@
 	margin-bottom: 10px;
 	padding: 6px;
 	border-radius: 18px;
+	transition: background-color 0.15s;
+}
+/* The color card is one target: hovering any part marks the whole card. */
+.k-lg:not(.k-lg--on):hover {
+	background: var(--surface-sunken);
 }
 /* Nothing tapped yet: the first color is only lightly marked. */
 .k-lg--on {
@@ -290,9 +295,6 @@
 }
 .k-lg--on .k-gh {
 	border-bottom-color: var(--line-strong);
-}
-.k-gh:hover {
-	background: var(--surface-sunken);
 }
 .k-gh[aria-pressed="true"] {
 	background: var(--noche);
@@ -351,9 +353,6 @@
 	font: inherit;
 	text-align: left;
 	cursor: pointer;
-}
-.k-gv__btn:hover {
-	background: var(--surface-sunken);
 }
 .k-gv__btn:focus-visible {
 	outline-offset: 0;
