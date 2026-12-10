@@ -8,6 +8,7 @@ import {
 	defaultClassifyMode,
 	ENTRY_ERROR,
 	existingError,
+	pickedVariant,
 	quantityError,
 	type Size,
 	stepQuantity,
@@ -193,7 +194,7 @@ function ClassifyForm({
 		if (first) return (first[1] as HTMLElement | null)?.focus();
 		const quantity = Number(qty);
 		const color = colors.find((c) => c.id === selected);
-		const picked = article.variants.find((v) => v.id === variantId);
+		const picked = pickedVariant(mode, article.variants, variantId);
 		const body = picked
 			? {
 					size: picked.size,

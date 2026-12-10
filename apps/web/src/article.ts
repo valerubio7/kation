@@ -130,6 +130,15 @@ export const defaultClassifyMode = (variantCount: number): ClassifyMode =>
 export const existingError = (variantId: string) =>
 	variantId ? undefined : "Elegí una variante.";
 
+// A card picked in Existente stays in state when the mode changes: only
+// Existente may use it, or Outlet/Nueva would classify into that variant.
+export const pickedVariant = <V extends { id: string }>(
+	mode: ClassifyMode,
+	variants: V[],
+	variantId: string,
+) =>
+	mode === "existing" ? variants.find((x) => x.id === variantId) : undefined;
+
 export const ENTRY_ERROR = "No pudimos cargar el ingreso. Probá de nuevo.";
 
 export const classifiedMessage = (r: Classified) =>

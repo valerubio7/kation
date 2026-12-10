@@ -11,6 +11,7 @@ import {
 	PHOTO_TYPE_MESSAGE,
 	photoFileError,
 	photoStatus,
+	pickedVariant,
 	quantityError,
 	scaledSize,
 	shownGroup,
@@ -175,6 +176,14 @@ test("classify opens in Existente when the article has variants, else in Nueva",
 test("existing mode needs a chosen variant", () => {
 	expect(existingError("")).toBe("Elegí una variante.");
 	expect(existingError("abc")).toBeUndefined();
+});
+
+test("a picked variant only counts in Existente: Outlet and Nueva ignore it", () => {
+	const variants = [v("1", "M", "Negro", "", 4)];
+	expect(pickedVariant("existing", variants, "1")?.id).toBe("1");
+	expect(pickedVariant("outlet", variants, "1")).toBeUndefined();
+	expect(pickedVariant("normal", variants, "1")).toBeUndefined();
+	expect(pickedVariant("existing", variants, "")).toBeUndefined();
 });
 
 const sample = () =>
