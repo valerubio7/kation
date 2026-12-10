@@ -1,12 +1,22 @@
 import { join, normalize } from "node:path";
 import { Hono } from "hono";
 import { stockRoutes } from "../../modules/stock/routes";
+import { handleWebhook } from "../../modules/whatsapp/whatsapp";
 import { auth } from "../../shared/auth/auth";
 
 export const app = new Hono();
 
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api/stock", stockRoutes);
+
+// WAHA calls this; it is authenticated by its HMAC signature, not a session.
+app.post("/webhooks/whatsapp", async (c) => {
+	const status = await handleWebhook(
+		await c.req.text(),
+		c.req.header("X-Webhook-Hmac"),
+	);
+	return c.body(null, status);
+});
 
 app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 

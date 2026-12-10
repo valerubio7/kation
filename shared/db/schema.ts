@@ -220,3 +220,20 @@ export const colorPhotos = pgTable(
 		),
 	],
 );
+
+// One row per WhatsApp message from a team member, claimed before it is
+// processed so a repeated delivery does nothing. Only the transcription is
+// kept, never the audio.
+export const whatsappMessages = pgTable(
+	"whatsapp_messages",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		waMessageId: text("wa_message_id").notNull().unique(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		text: text(),
+		createdAt: timestamptz("created_at").notNull().defaultNow(),
+	},
+	(t) => [index("whatsapp_messages_user_id_idx").on(t.userId)],
+);

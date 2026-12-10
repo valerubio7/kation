@@ -30,6 +30,7 @@ kation/
 │   ├── api/          # entrada HTTP: traduce pedidos en acciones, sin reglas de negocio
 │   └── web/          # pantallas del equipo
 ├── modules/
+│   ├── whatsapp/     # eco de audios: transcribe lo que manda el equipo por WhatsApp
 │   └── <modulo>/     # un tema del negocio; plano al inicio, capas cuando crezca
 ├── shared/
 │   ├── auth/         # identidad: quién es el actor
@@ -47,18 +48,26 @@ Reglas:
 
 ## Conceptos
 
-| Concepto | Qué es                                                                                                                                                                                                                                            |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Concepto | Qué es                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Persona  | Un usuario humano, cuyo email está en `users`. Entrar con Google solo prueba quién es: si su email no está en `users`, no puede entrar. Solo la administradora da de alta, desde la terminal del servidor: `bun run user:add "<nombre>" <email> [teléfono]`. El teléfono es su WhatsApp con código de país (`"+54 9 11 1234-5678"`); se guarda solo con dígitos y por él se la reconoce cuando escribe al número de K y P. |
-| Agente   | Un actor de IA con identidad propia. Todavía no existe: entra en la etapa 4, junto con la aprobación humana.                                                                                                                                      |
-| Acción   | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de otra acción (la boleta sale porque alguien cerró el vivo).                                 |
-| Consulta | Algo que solo lee.                                                                                                                                                                                                                                |
+| Agente   | Un actor de IA con identidad propia. Todavía no existe: entra en la etapa 4, junto con la aprobación humana.                                                                                                                                                                                                                                                                                                               |
+| Acción   | Algo que cambia el sistema: "confirmar pedido", "cargar stock". Lo que pasa solo no es una acción: o se calcula (un pedido Listo) o es consecuencia de otra acción (la boleta sale porque alguien cerró el vivo).                                                                                                                                                                                                          |
+| Consulta | Algo que solo lee.                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## Acciones
 
 Cada acción valida sus datos de entrada con un esquema de Zod y cambia los datos dentro de una transacción. Cualquier usuario puede hacer cualquier acción: no hay roles ni acciones sensibles, porque casi todas las personas del equipo hacen de todo.
 
 Todavía no hay una puerta única para las acciones ni registro de quién hizo qué. Ver "Lo que todavía no existe".
+
+## WhatsApp
+
+WAHA (el WhatsApp de K y P) avisa a `POST /webhooks/whatsapp`, que no usa sesión: solo acepta pedidos con la firma HMAC sha512 de WAHA (`X-Webhook-Hmac`), si no responde 401 y no pasa nada. El mismo número atiende a las clientas, así que solo sigue adelante quien es un usuario con ese teléfono (el remitente `@lid` se traduce a número con WAHA; el 9 de Argentina es opcional). De una clienta no se descarga, transcribe, guarda ni contesta nada.
+
+Un audio del equipo se transcribe con Groq (`whisper-large-v3`) y se contesta citándolo. Se guarda solo el texto (`whatsapp_messages`); cada mensaje se anota antes de procesarlo, así uno repetido no se vuelve a transcribir. Si algo falla se borra la anotación y se responde 500 para que WAHA reintente. Los textos del equipo no hacen nada por ahora.
+
+Variables de entorno: `WAHA_URL`, `WAHA_API_KEY`, `WAHA_HOOK_HMAC_KEY` y `GROQ_API_KEY`.
 
 ## Reservas de stock
 

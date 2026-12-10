@@ -1,0 +1,240 @@
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	expect,
+	test,
+} from "bun:test";
+import { createHmac } from "node:crypto";
+import postgres from "postgres";
+import { nonLocalHost } from "../../shared/db/local";
+
+// Fake values: set before the app is imported.
+process.env.BETTER_AUTH_SECRET = "test-secret-for-kation-0123456789abcdef";
+process.env.BETTER_AUTH_URL = "http://localhost:3100";
+process.env.GOOGLE_CLIENT_ID = "test-client-id";
+process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
+process.env.WAHA_URL = "http://localhost:3010";
+process.env.WAHA_API_KEY = "waha-key";
+process.env.WAHA_HOOK_HMAC_KEY = "hmac-key";
+process.env.GROQ_API_KEY = "groq-key";
+const { app } = await import("../../apps/api/server");
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL is not set");
+// These tests empty the users table.
+if (nonLocalHost(url)) throw new Error("Tests only run on a local database.");
+const sql = postgres(url);
+
+const GROQ = "https://api.groq.com/openai/v1/audio/transcriptions";
+const realFetch = globalThis.fetch;
+type Call = { url: string; init?: RequestInit };
+let calls: Call[] = [];
+let groqStatus = 200;
+let lidPn: string | null = null;
+
+beforeAll(async () => {
+	await sql`delete from users`;
+});
+beforeEach(async () => {
+	await sql`delete from whatsapp_messages`;
+	await sql`delete from users`;
+	await sql`insert into users (name, email, phone) values ('Ada', 'ada@example.com', '5492604339734')`;
+	calls = [];
+	groqStatus = 200;
+	lidPn = null;
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const u = String(input instanceof Request ? input.url : input);
+		calls.push({ url: u, init });
+		if (u.includes("/lids/")) return Response.json({ lid: "x@lid", pn: lidPn });
+		if (u.includes("/api/files/"))
+			return new Response("audio-bytes", {
+				headers: { "content-type": "audio/ogg" },
+			});
+		if (u === GROQ)
+			return groqStatus === 200
+				? Response.json({ text: "hola mundo" })
+				: new Response("boom", { status: groqStatus });
+		if (u.endsWith("/api/sendText")) return Response.json({ id: "sent" });
+		throw new Error(`unexpected fetch ${u}`);
+	}) as typeof fetch;
+});
+afterEach(() => {
+	globalThis.fetch = realFetch;
+});
+afterAll(async () => {
+	await sql`delete from whatsapp_messages`;
+	await sql`delete from users`;
+	await sql.end();
+});
+
+const audio = {
+	hasMedia: true,
+	media: {
+		url: "http://localhost:3000/api/files/default/a.oga",
+		mimetype: "audio/ogg; codecs=opus",
+		filename: "a.oga",
+	},
+};
+const hook = (payload: Record<string, unknown>, event = "message") => ({
+	event,
+	session: "default",
+	payload: { id: "false_x_ID1", fromMe: false, ...payload },
+});
+const sign = (body: string) =>
+	createHmac("sha512", "hmac-key").update(body).digest("hex");
+const post = (body: unknown, signature?: string) => {
+	const raw = JSON.stringify(body);
+	return app.request("/webhooks/whatsapp", {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			"x-webhook-hmac": signature ?? sign(raw),
+			"x-webhook-hmac-algorithm": "sha512",
+		},
+		body: raw,
+	});
+};
+const header = (c: Call | undefined, name: string) =>
+	(c?.init?.headers as Record<string, string> | undefined)?.[name];
+const rows = async () => await sql`select * from whatsapp_messages`;
+const bySuffix = (s: string) => calls.filter((c) => c.url.endsWith(s));
+
+test("a missing or wrong signature is 401 with no effect", async () => {
+	const body = hook({ from: "5492604339734@c.us", ...audio });
+	const raw = JSON.stringify(body);
+	const missing = await app.request("/webhooks/whatsapp", {
+		method: "POST",
+		body: raw,
+	});
+	expect(missing.status).toBe(401);
+	expect((await post(body, "00")).status).toBe(401);
+	expect((await post(body, sign(`${raw} `))).status).toBe(401);
+	const good = sign(raw);
+	for (const h of [
+		"",
+		`${good}zz`,
+		`${good}a`,
+		good.slice(0, 127),
+		`0x${good}`,
+	])
+		expect((await post(body, h)).status).toBe(401);
+	expect(calls).toHaveLength(0);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("own messages, groups and status broadcasts are ignored", async () => {
+	for (const p of [
+		{ from: "5492604339734@c.us", fromMe: true },
+		{ from: "120363@g.us" },
+		{ from: "status@broadcast" },
+	]) {
+		expect((await post(hook({ ...p, ...audio }))).status).toBe(200);
+	}
+	expect(
+		(await post(hook({ from: "5492604339734@c.us" }, "message.ack"))).status,
+	).toBe(200);
+	expect(calls).toHaveLength(0);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("an unknown sender gets nothing: no media, Groq, reply or row", async () => {
+	expect(
+		(await post(hook({ from: "5491100000000@c.us", ...audio }))).status,
+	).toBe(200);
+	expect(calls).toHaveLength(0);
+	// An @lid that WAHA cannot resolve is unknown too.
+	expect((await post(hook({ from: "999@lid", ...audio }))).status).toBe(200);
+	expect(calls.map((c) => c.url)).toEqual([
+		"http://localhost:3010/api/default/lids/999%40lid",
+	]);
+	expect(await rows()).toHaveLength(0);
+});
+
+async function expectEcho(from: string) {
+	const res = await post(hook({ from, ...audio }));
+	expect(res.status).toBe(200);
+	const groq = calls.filter((c) => c.url === GROQ);
+	expect(groq).toHaveLength(1);
+	const form = groq[0]?.init?.body as FormData;
+	expect(form.get("model")).toBe("whisper-large-v3");
+	expect(form.get("language")).toBe("es");
+	expect(form.get("response_format")).toBe("json");
+	expect(header(groq[0], "Authorization")).toBe("Bearer groq-key");
+	const media = calls.find((c) => c.url.includes("/api/files/"));
+	expect(media?.url).toBe("http://localhost:3010/api/files/default/a.oga");
+	expect(header(media, "X-Api-Key")).toBe("waha-key");
+	const send = bySuffix("/api/sendText");
+	expect(send).toHaveLength(1);
+	expect(JSON.parse(String(send[0]?.init?.body))).toEqual({
+		session: "default",
+		chatId: from,
+		text: "hola mundo",
+		reply_to: "false_x_ID1",
+	});
+	const r = await rows();
+	expect(r).toHaveLength(1);
+	expect(r[0]?.text).toBe("hola mundo");
+	expect(r[0]?.wa_message_id).toBe("false_x_ID1");
+}
+
+test("a known sender by @c.us is transcribed and answered quoting the audio", () =>
+	expectEcho("5492604339734@c.us"));
+
+test("a known sender by @lid is resolved and answered", async () => {
+	lidPn = "5492604339734@c.us";
+	await expectEcho("123@lid");
+	expect(calls[0]?.url).toBe(
+		"http://localhost:3010/api/default/lids/123%40lid",
+	);
+	expect(header(calls[0], "X-Api-Key")).toBe("waha-key");
+});
+
+test("the Argentine mobile 9 is optional on either side", async () => {
+	await expectEcho("542604339734@c.us");
+	await sql`delete from whatsapp_messages`;
+	await sql`update users set phone = '542604339734'`;
+	calls = [];
+	await expectEcho("5492604339734@c.us");
+});
+
+test("a text message from a known sender does nothing", async () => {
+	const res = await post(
+		hook({ from: "5492604339734@c.us", hasMedia: false, body: "hola" }),
+	);
+	expect(res.status).toBe(200);
+	const img = {
+		hasMedia: true,
+		media: {
+			url: "http://localhost:3000/api/files/x.png",
+			mimetype: "image/png",
+		},
+	};
+	expect(
+		(await post(hook({ from: "5492604339734@c.us", ...img }))).status,
+	).toBe(200);
+	expect(calls).toHaveLength(0);
+	expect(await rows()).toHaveLength(0);
+});
+
+test("the same message twice is transcribed and answered once", async () => {
+	const body = hook({ from: "5492604339734@c.us", ...audio });
+	expect((await post(body)).status).toBe(200);
+	expect((await post(body)).status).toBe(200);
+	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(1);
+	expect(bySuffix("/api/sendText")).toHaveLength(1);
+	expect(await rows()).toHaveLength(1);
+});
+
+test("a Groq failure is 500, leaves no row and sends no reply", async () => {
+	groqStatus = 500;
+	const body = hook({ from: "5492604339734@c.us", ...audio });
+	expect((await post(body)).status).toBe(500);
+	expect(bySuffix("/api/sendText")).toHaveLength(0);
+	expect(await rows()).toHaveLength(0);
+	// WAHA retries: the same message now goes through.
+	groqStatus = 200;
+	expect((await post(body)).status).toBe(200);
+	expect(await rows()).toHaveLength(1);
+});
