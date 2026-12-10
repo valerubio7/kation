@@ -288,15 +288,18 @@ test("a media download timeout is transient: 500 and no row", async () => {
 	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
 });
 
-test("a media download 5xx is 500 with no row, and a retry works", async () => {
-	mediaStatus = 503;
-	expect((await post(known())).status).toBe(500);
-	expect(await rows()).toHaveLength(0);
-	expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
-	mediaStatus = 200;
-	expect((await post(known())).status).toBe(200);
-	expect((await onlyRow())?.text).toBe("hola mundo");
-});
+test.each([503, 401, 403, 408, 429])(
+	"a media download %p is 500 with no row, and a retry works",
+	async (status) => {
+		mediaStatus = status;
+		expect((await post(known())).status).toBe(500);
+		expect(await rows()).toHaveLength(0);
+		expect(calls.filter((c) => c.url === GROQ)).toHaveLength(0);
+		mediaStatus = 200;
+		expect((await post(known())).status).toBe(200);
+		expect((await onlyRow())?.text).toBe("hola mundo");
+	},
+);
 
 test("a media download 404 is a failed row, never retried", async () => {
 	mediaStatus = 404;
@@ -415,6 +418,22 @@ test("a Groq body read failure is transient: 500 and no row", async () => {
 	groqBodyError = true;
 	expect((await post(known())).status).toBe(500);
 	expect(await rows()).toHaveLength(0);
+});
+
+test("a failed @lid lookup logs no message id: the sender may be a customer", async () => {
+	const logged: string[] = [];
+	const orig = console.error;
+	console.error = (...a: unknown[]) =>
+		void logged.push(a.map(String).join(" "));
+	try {
+		lidStatus = 502;
+		expect((await post(hook({ from: "777@lid", ...audio }))).status).toBe(500);
+	} finally {
+		console.error = orig;
+	}
+	expect(logged).toHaveLength(1);
+	expect(logged.join("")).not.toContain("777");
+	expect(logged.join("")).not.toContain("false_x_ID1");
 });
 
 test("an invalid session is 400 after the signature check", async () => {

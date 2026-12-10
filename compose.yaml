@@ -19,6 +19,7 @@ services:
   # firewall (ufw) blocks containers from reaching the host.
   api:
     image: oven/bun:1.4.2
+    restart: unless-stopped
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
     command: bun --hot apps/api/server.ts

@@ -98,7 +98,8 @@ async function transcribe(media: {
 	);
 	if (!file.ok) {
 		const reason = `media download failed: ${file.status}`;
-		throw file.status < 500 ? new PermanentError(reason) : new Error(reason);
+		// Only a missing file never comes back; 401/403/408/429 can pass.
+		throw file.status === 404 ? new PermanentError(reason) : new Error(reason);
 	}
 	if (Number(file.headers.get("content-length")) > MAX_AUDIO_BYTES)
 		throw new PermanentError("audio too large");
@@ -176,8 +177,9 @@ export async function handleWebhook(
 	try {
 		phone = await senderPhone(payload.from, session);
 	} catch (e) {
-		// Nothing is claimed yet, so WAHA can simply retry.
-		console.error(`whatsapp ${payload.id}: ${reason(e)}`);
+		// Nothing is claimed yet, so WAHA can simply retry. No message id: the
+		// sender may be a customer, and nothing of a customer is kept (S11).
+		console.error(`whatsapp lid lookup: ${reason(e)}`);
 		return 500;
 	}
 	if (!phone) return 200;
