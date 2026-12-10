@@ -10,8 +10,10 @@ import {
 	groupVariants,
 	PHOTO_TYPE_MESSAGE,
 	photoFileError,
+	photoStatus,
 	quantityError,
 	scaledSize,
+	shownGroup,
 	stepQuantity,
 	uploadErrorMessage,
 } from "./article";
@@ -173,4 +175,37 @@ test("classify opens in Existente when the article has variants, else in Nueva",
 test("existing mode needs a chosen variant", () => {
 	expect(existingError("")).toBe("Elegí una variante.");
 	expect(existingError("abc")).toBeUndefined();
+});
+
+const sample = () =>
+	groupVariants(
+		[
+			v("1", "S", "Rosa", "", 3),
+			v("2", "M", "Rosa", "", 0),
+			v("3", "M", "Negro", "", 2, "/n.jpg"),
+		],
+		["S", "M"],
+	);
+
+test("with nothing selected the first group shows its photo", () => {
+	const groups = sample();
+	expect(shownGroup(groups, undefined)?.id).toBe("Negro|");
+});
+
+test("a selection shows its group; an unknown group falls back to the first", () => {
+	const groups = sample();
+	expect(shownGroup(groups, { groupId: "Rosa|" })?.id).toBe("Rosa|");
+	expect(shownGroup(groups, { groupId: "Azul|" })?.id).toBe("Negro|");
+	expect(shownGroup([], { groupId: "Rosa|" })).toBeUndefined();
+});
+
+test("the photo is per color: its caption never names a size", () => {
+	const [negro, rosa] = sample();
+	expect(photoStatus(negro)).toBe("Con foto");
+	expect(photoStatus(rosa)).toBe("Sin foto");
+	expect(photoStatus({ ...rosa, description: "manga larga" })).toBe(
+		"“manga larga”",
+	);
+	// @ts-expect-error a photo belongs to a color, not to a size
+	photoStatus(rosa, rosa.variants[1]);
 });

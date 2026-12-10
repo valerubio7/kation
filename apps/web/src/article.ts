@@ -50,6 +50,17 @@ export function groupVariants(
 	return [...groups.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
+// What the user tapped: a color group (photo only) or one variant line inside it.
+// A photo belongs to a color (and description), never to a size.
+export type Selection = { groupId: string };
+
+// Nothing selected (or a group that is gone): the first group's photo shows.
+export const shownGroup = (groups: Group[], selection?: Selection) =>
+	groups.find((g) => g.id === selection?.groupId) ?? groups[0];
+
+export const photoStatus = (g: Group) =>
+	g.description ? `“${g.description}”` : g.photo ? "Con foto" : "Sin foto";
+
 export const equivalentsText = (equivalents: string[]) =>
 	equivalents.map((e) => ` · ${e}`).join("");
 

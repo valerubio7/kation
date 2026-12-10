@@ -1,20 +1,29 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import {
 	type ArticleDetail,
 	type Classified,
 	type Color,
 	classifiedMessage,
-	equivalentsText,
 	formatDate,
 	type Group,
 	groupId,
 	groupLabel,
 	groupVariants,
 	photoFileError,
+	photoStatus,
+	type Selection,
 	type Size,
+	shownGroup,
 	uploadErrorMessage,
+	type Variant,
 } from "./article";
 import { LocationDialog, VariantPopover } from "./article-action-dialogs";
 import { variantLabel } from "./article-actions";
@@ -22,7 +31,6 @@ import { ClassifyDialog, EntryDialog } from "./article-dialogs";
 import { Rail } from "./articles";
 import { Icon, pencil, shirt } from "./icon";
 import { prepareImage } from "./photo";
-import { tintFor } from "./tint";
 
 async function getJson<T>(url: string): Promise<T> {
 	const res = await fetch(url);
@@ -39,18 +47,32 @@ const camera = (
 
 type Upload = { phase: "idle" | "preparing" | "uploading"; error?: string };
 
-function PhotoBlock({
-	article,
+const NARROW = "(max-width: 899px)";
+function useNarrow() {
+	return useSyncExternalStore(
+		(notify) => {
+			const m = window.matchMedia(NARROW);
+			m.addEventListener("change", notify);
+			return () => m.removeEventListener("change", notify);
+		},
+		() => window.matchMedia(NARROW).matches,
+	);
+}
+
+// The photo of the shown color; upload / replace live here. On wide screens it sits in the
+// noche column, on narrow ones inline under the color header (only one is rendered).
+function PhotoPanel({
 	group,
 	swatch,
 	upload,
 	onFile,
+	inline,
 }: {
-	article: ArticleDetail;
 	group?: Group;
 	swatch: string;
 	upload: Upload;
 	onFile: (file: File) => void;
+	inline?: boolean;
 }) {
 	const input = useRef<HTMLInputElement>(null);
 	const busy = upload.phase !== "idle";
@@ -63,95 +85,20 @@ function PhotoBlock({
 				: undefined;
 	return (
 		<section
-			className="k-ph"
-			style={{ background: tintFor(article.code) }}
-			aria-labelledby="k-ph-h"
+			className={inline ? "k-sphoto k-sphoto--inline" : "k-sphoto"}
+			aria-live="polite"
+			aria-label={group ? `Foto de ${label}` : "Foto de la variante"}
 		>
-			<h2 className="k-sr" id="k-ph-h">
-				Foto de la variante elegida
-			</h2>
-			<Link
-				to="/"
-				search={{}}
-				className="k-dlg__x k-ph__back"
-				aria-label="Volver a la lista de artículos"
-			>
-				<Icon>
-					<path d="M19 12H5M12 19l-7-7 7-7" />
-				</Icon>
-			</Link>
-			<div className="k-pbig" aria-live="polite">
-				{group ? (
-					<div
-						// A new key replays the crossfade when the group or its photo changes.
-						key={`${group.id}|${group.photo}`}
-						className={`k-pimg${group.photo ? "" : " k-pimg--no"}`}
-						style={{ "--t": swatch } as React.CSSProperties}
-					>
-						{group.photo ? (
-							<img src={group.photo} alt={`Foto de ${label}`} />
-						) : (
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								strokeWidth="1.8"
-								strokeLinecap="round"
-								strokeLinejoin="round"
-								aria-hidden="true"
-							>
-								{shirt}
-							</svg>
-						)}
-						<div className="k-pcap">
-							<span>
-								<b>{group.color}</b>
-								{upload.error ? (
-									<small className="k-pcap__err" role="alert">
-										{upload.error}
-									</small>
-								) : (
-									<small role="status">
-										{status ??
-											(group.description
-												? `“${group.description}”`
-												: group.photo
-													? "Con foto"
-													: "Sin foto")}
-									</small>
-								)}
-							</span>
-							<button
-								type="button"
-								className="k-btn k-btn--sm"
-								disabled={busy}
-								aria-label={`${group.photo ? "Cambiar" : "Subir"} foto de ${label}`}
-								onClick={() => input.current?.click()}
-							>
-								<Icon>{camera}</Icon>
-								{busy
-									? "Subiendo…"
-									: group.photo
-										? "Cambiar foto"
-										: "Subir foto"}
-							</button>
-						</div>
-						<input
-							ref={input}
-							className="k-sr"
-							type="file"
-							accept="image/jpeg,image/png,image/webp"
-							tabIndex={-1}
-							aria-hidden="true"
-							onChange={(e) => {
-								const file = e.target.files?.[0];
-								e.target.value = "";
-								if (file) onFile(file);
-							}}
-						/>
-					</div>
-				) : (
-					<div className="k-pimg k-pimg--none">
+			{group ? (
+				<div
+					// A new key replays the crossfade when the group or its photo changes.
+					key={`${group.id}|${group.photo}`}
+					className={`k-pimg${group.photo ? "" : " k-pimg--no"}`}
+					style={{ "--t": swatch } as React.CSSProperties}
+				>
+					{group.photo ? (
+						<img src={group.photo} alt={`Foto de ${label}`} />
+					) : (
 						<svg
 							viewBox="0 0 24 24"
 							fill="none"
@@ -163,82 +110,163 @@ function PhotoBlock({
 						>
 							{shirt}
 						</svg>
+					)}
+					<div className="k-pcap">
+						<span>
+							<b>{group.color}</b>
+							{upload.error ? (
+								<small className="k-pcap__err" role="alert">
+									{upload.error}
+								</small>
+							) : (
+								<small role="status">{status ?? photoStatus(group)}</small>
+							)}
+						</span>
+						<button
+							type="button"
+							className="k-btn k-btn--sm"
+							disabled={busy}
+							aria-label={`${group.photo ? "Cambiar" : "Subir"} foto de ${label}`}
+							onClick={() => input.current?.click()}
+						>
+							<Icon>{camera}</Icon>
+							{busy ? "Subiendo…" : group.photo ? "Cambiar foto" : "Subir foto"}
+						</button>
 					</div>
-				)}
-			</div>
+					<input
+						ref={input}
+						className="k-sr"
+						type="file"
+						accept="image/jpeg,image/png,image/webp"
+						tabIndex={-1}
+						aria-hidden="true"
+						onChange={(e) => {
+							const file = e.target.files?.[0];
+							e.target.value = "";
+							if (file) onFile(file);
+						}}
+					/>
+				</div>
+			) : (
+				<div className="k-pimg k-pimg--none">
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.8"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						aria-hidden="true"
+					>
+						{shirt}
+					</svg>
+				</div>
+			)}
 		</section>
 	);
 }
 
-function Groups({
+function VariantList({
 	groups,
-	selected,
+	shown,
 	swatchOf,
 	editing,
+	inlinePhoto,
 	onSelect,
 	onEdit,
 }: {
 	groups: Group[];
-	selected?: Group;
+	shown?: Group;
 	swatchOf: (color: string) => string;
 	editing?: string;
-	onSelect: (id: string) => void;
+	inlinePhoto?: React.ReactNode;
+	onSelect: (selection: Selection) => void;
 	onEdit: (variantId: string) => void;
 }) {
 	if (!groups.length)
 		return (
-			<p className="k-empty">
+			<p className="k-empty k-empty--list">
 				Todavía no hay variantes. Cuando clasifiques mercadería van a aparecer
 				acá, agrupadas por color.
 			</p>
 		);
 	return (
-		<div className="k-groups">
+		<section
+			className="k-list"
+			aria-label="Variantes: tocá una para ver su foto"
+		>
 			{groups.map((g) => (
-				// The whole card selects the group with a click; the keyboard path is the
-				// header button (its click bubbles up here). The pencils stop the click.
-				// biome-ignore lint/a11y/noStaticElementInteractions: see above
-				// biome-ignore lint/a11y/useKeyWithClickEvents: see above
-				<div key={g.id} className="k-gr" onClick={() => onSelect(g.id)}>
+				<fieldset
+					key={g.id}
+					className={`k-lg${g.id === shown?.id ? " k-lg--on" : ""}`}
+				>
+					<legend className="k-sr">{groupLabel(g)}</legend>
 					<button
 						type="button"
 						className="k-gh"
-						aria-pressed={g.id === selected?.id}
+						aria-pressed={g.id === shown?.id}
 						aria-label={`Ver la foto de ${groupLabel(g)}`}
+						onClick={() => onSelect({ groupId: g.id })}
 					>
 						<i style={{ background: swatchOf(g.color) }} />
 						<span className="k-gn">
-							{g.color}
-							{g.description && <small>“{g.description}”</small>}
+							<b>{g.color}</b>
+							{g.description && <em>{g.description}</em>}
+						</span>
+						<span className="k-gt k-num" title="Total del color">
+							{g.total}
 						</span>
 					</button>
-					{g.variants.map((v) => (
-						<div className="k-gv" key={v.id}>
-							<span className="k-gv__sz">
-								{v.size}
-								<span>{equivalentsText(v.sizeEquivalents)}</span>
-							</span>
-							<span className="k-gv__q k-num">{v.quantity}</span>
-							<button
-								type="button"
-								className="k-gv__pen"
-								data-pencil={v.id}
-								title="Pasar al outlet"
-								aria-haspopup="dialog"
-								aria-expanded={editing === v.id}
-								aria-label={`Pasar al outlet ${variantLabel(v)}: ahora ${v.quantity}`}
-								onClick={(e) => {
-									e.stopPropagation();
-									onEdit(v.id);
-								}}
+					{g.id === shown?.id && inlinePhoto}
+					<ul>
+						{g.variants.map((v) => (
+							<li
+								className={`k-gv${v.quantity === 0 ? " k-gv--z" : ""}`}
+								key={v.id}
 							>
-								<Icon>{pencil}</Icon>
-							</button>
-						</div>
-					))}
-				</div>
+								<button
+									type="button"
+									className="k-gv__btn"
+									aria-label={`${variantLabel(v)}: ${v.quantity} a la venta. Ver la foto de ${g.color}`}
+									onClick={() => onSelect({ groupId: g.id })}
+								>
+									<span className="k-gv__sz">
+										{v.size}
+										<small>{v.sizeEquivalents.join(" · ")}</small>
+									</span>
+									<span className="k-gv__q">
+										<b className="k-num">{v.quantity}</b>
+										<small>
+											{v.quantity === 0 ? "Sin unidades" : "a la venta"}
+										</small>
+									</span>
+								</button>
+								<button
+									type="button"
+									className="k-gv__pen"
+									data-pencil={v.id}
+									disabled={v.quantity === 0}
+									title={
+										v.quantity === 0
+											? "No hay unidades para pasar al outlet"
+											: "Pasar al outlet"
+									}
+									aria-haspopup="dialog"
+									aria-expanded={editing === v.id}
+									aria-label={`Pasar al outlet ${variantLabel(v)}: ahora ${v.quantity}`}
+									onClick={(e) => {
+										e.stopPropagation();
+										onEdit(v.id);
+									}}
+								>
+									<Icon>{pencil}</Icon>
+								</button>
+							</li>
+						))}
+					</ul>
+				</fieldset>
 			))}
-		</div>
+		</section>
 	);
 }
 
@@ -267,8 +295,9 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 			),
 		[data, sizes],
 	);
-	const [selectedId, setSelectedId] = useState("");
-	const selected = groups.find((g) => g.id === selectedId) ?? groups[0];
+	const [selection, setSelection] = useState<Selection>();
+	const narrow = useNarrow();
+	const selected = shownGroup(groups, selection);
 	const swatchOf = (color: string) =>
 		colors.find((c) => c.name === color)?.swatch ?? "var(--line)";
 
@@ -373,6 +402,15 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 
 	const un = data.unsortedQuantity;
 	const nothing = un < 1;
+	const photo = (
+		<PhotoPanel
+			group={selected}
+			swatch={selected ? swatchOf(selected.color) : "var(--line)"}
+			upload={upload}
+			onFile={sendPhoto}
+			inline={narrow}
+		/>
+	);
 	return (
 		<div className="k-frame">
 			<div className="k-app">
@@ -380,15 +418,20 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 				<main className="k-main k-main--article">
 					<h1 className="k-sr">{data.name}</h1>
 					<div className="k-ab">
-						<PhotoBlock
-							article={data}
-							group={selected}
-							swatch={selected ? swatchOf(selected.color) : "var(--line)"}
-							upload={upload}
-							onFile={sendPhoto}
-						/>
 						<section className="k-dcol" aria-labelledby="k-dcol-h">
-							<span className="k-tag">{data.code}</span>
+							<div className="k-idrow">
+								<Link
+									to="/"
+									search={{}}
+									className="k-dlg__x k-back"
+									aria-label="Volver a la lista de artículos"
+								>
+									<Icon>
+										<path d="M19 12H5M12 19l-7-7 7-7" />
+									</Icon>
+								</Link>
+								<span className="k-tag">{data.code}</span>
+							</div>
 							<h2 className="k-display" id="k-dcol-h">
 								{data.name}
 							</h2>
@@ -409,47 +452,6 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 								<span aria-hidden="true"> · </span>
 								Ingresó {formatDate(data.enteredOn)}
 							</p>
-							<div className="k-kv">
-								<div className="k-kv__m">
-									<small>Sin clasificar</small>
-									<b className="k-num">{un}</b>
-								</div>
-								<div>
-									<small>A la venta</small>
-									<b className="k-num">{data.stock}</b>
-								</div>
-								<div className="k-kv__r">
-									<small>Outlet</small>
-									<b className="k-num">{data.outletQuantity}</b>
-								</div>
-							</div>
-							{nothing && (
-								<p className="k-dcol__muted" id="k-nothing">
-									No hay nada sin clasificar. Cargá un ingreso para poder
-									clasificar.
-								</p>
-							)}
-							<p className="k-vt">
-								Variantes
-								<small>
-									{data.variants.length}{" "}
-									{data.variants.length === 1 ? "variante" : "variantes"}
-								</small>
-							</p>
-							<Groups
-								groups={groups}
-								selected={selected}
-								swatchOf={swatchOf}
-								editing={editId}
-								onEdit={setEditId}
-								onSelect={(g) => {
-									setSelectedId(g);
-									// Another group, another upload: drop the old error.
-									setUpload((u) =>
-										u.phase === "idle" ? { phase: "idle" } : u,
-									);
-								}}
-							/>
 							<div className="k-dact">
 								<button
 									type="button"
@@ -472,7 +474,41 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 									Cargar ingreso
 								</button>
 							</div>
+							{!narrow && photo}
+							<div className="k-kv">
+								<div className="k-kv__m">
+									<small>Sin clasificar</small>
+									<b className="k-num">{un}</b>
+								</div>
+								<div>
+									<small>A la venta</small>
+									<b className="k-num">{data.stock}</b>
+								</div>
+								<div className="k-kv__r">
+									<small>Outlet</small>
+									<b className="k-num">{data.outletQuantity}</b>
+								</div>
+							</div>
+							{nothing && (
+								<p className="k-dcol__muted" id="k-nothing">
+									No hay nada sin clasificar. Cargá un ingreso para poder
+									clasificar.
+								</p>
+							)}
 						</section>
+						<VariantList
+							groups={groups}
+							shown={selected}
+							swatchOf={swatchOf}
+							editing={editId}
+							inlinePhoto={narrow && selected ? photo : undefined}
+							onEdit={setEditId}
+							onSelect={(next) => {
+								setSelection(next);
+								// Another group, another upload: drop the old error.
+								setUpload((u) => (u.phase === "idle" ? { phase: "idle" } : u));
+							}}
+						/>
 					</div>
 				</main>
 			</div>
@@ -486,7 +522,8 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 				onDone={async (r: Classified) => {
 					setDialog(null);
 					await refresh();
-					if ("color" in r) setSelectedId(groupId(r.color, r.description));
+					if ("color" in r)
+						setSelection({ groupId: groupId(r.color, r.description) });
 					setToast(classifiedMessage(r));
 				}}
 			/>
