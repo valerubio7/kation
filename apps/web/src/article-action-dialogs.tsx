@@ -10,12 +10,16 @@ import {
 	moveDoneMessage,
 	moveEffect,
 	moveError,
+	NO_CHANGE,
+	pricesDoneMessage,
 } from "./article-actions";
 import { Head, QuantityField } from "./article-dialogs";
 import { FieldError, rise, send } from "./form";
 import { GrowDialog } from "./grow-dialog";
 import { Icon } from "./icon";
 import { type Location, LocationCombobox } from "./new-article-dialog";
+import { checkPrice, PriceField } from "./price-field";
+import { parsePrice, priceText } from "./settings";
 
 type Result = { error?: string };
 const failed = { ok: false, status: 0, data: {} as Result };
@@ -354,6 +358,143 @@ export function LocationDialog({
 		>
 			{(close) => (
 				<LocationForm
+					article={article}
+					busyRef={busy}
+					onClose={close}
+					onDirty={(d) => {
+						dirty.current = d;
+					}}
+					onDone={onDone}
+				/>
+			)}
+		</GrowDialog>
+	);
+}
+
+function PricesForm({ article, busyRef, onClose, onDirty, onDone }: FormProps) {
+	const id = useId();
+	const listRef = useRef<HTMLInputElement>(null);
+	const outletRef = useRef<HTMLInputElement>(null);
+	const [list, setList] = useState(priceText(article.listPrice));
+	const [outlet, setOutlet] = useState(priceText(article.outletPrice));
+	const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+	const [busy, setBusy] = useState(false);
+
+	useEffect(() => {
+		onDirty(
+			list !== priceText(article.listPrice) ||
+				outlet !== priceText(article.outletPrice),
+		);
+	}, [list, outlet, article, onDirty]);
+
+	async function submit(e: React.FormEvent) {
+		e.preventDefault();
+		if (busy) return;
+		const l = parsePrice(list);
+		const o = parsePrice(outlet);
+		const bad = "error" in l ? "list" : "error" in o ? "outlet" : undefined;
+		setErrors({
+			list: "error" in l ? l.error : undefined,
+			outlet: "error" in o ? o.error : undefined,
+		});
+		if (bad) return (bad === "list" ? listRef : outletRef).current?.focus();
+		if ("error" in l || "error" in o) return;
+		if (l.price === article.listPrice && o.price === article.outletPrice)
+			return setErrors({ form: NO_CHANGE });
+		setBusy(true);
+		busyRef.current = true;
+		const r = await send<Result>(
+			"PATCH",
+			`/api/stock/articles/${article.id}/prices`,
+			{ listPrice: l.price, outletPrice: o.price },
+		).catch(() => failed);
+		busyRef.current = false;
+		setBusy(false);
+		if (r.ok) return onDone(pricesDoneMessage(l.price, o.price));
+		setErrors({ form: actionErrorMessage(r.status, r.data.error ?? "") });
+	}
+
+	return (
+		<form noValidate className="k-prices" onSubmit={submit}>
+			<Head
+				article={article}
+				title="Precios del artículo"
+				busy={busy}
+				onClose={onClose}
+			/>
+			<div className="k-dlg__body">
+				<div className="k-g2">
+					<PriceField
+						id={`${id}-list`}
+						index={1}
+						label="Precio de lista"
+						hint="Vacío = “Sin precio”."
+						inputRef={listRef}
+						value={list}
+						error={errors.list}
+						onChange={(v) => {
+							setList(v);
+							setErrors({});
+						}}
+						onBlur={() => {
+							const c = checkPrice(list);
+							setList(c.text);
+							setErrors((old) => ({ ...old, list: c.error }));
+						}}
+					/>
+					<PriceField
+						id={`${id}-outlet`}
+						index={1}
+						label="Precio de outlet"
+						hint="Vacío = “Sin precio”."
+						inputRef={outletRef}
+						value={outlet}
+						error={errors.outlet}
+						onChange={(v) => {
+							setOutlet(v);
+							setErrors({});
+						}}
+						onBlur={() => {
+							const c = checkPrice(outlet);
+							setOutlet(c.text);
+							setErrors((old) => ({ ...old, outlet: c.error }));
+						}}
+					/>
+				</div>
+			</div>
+			<div className="k-dlg__end k-rv" style={rise(2)}>
+				<FieldError id={`${id}-form-e`} message={errors.form} />
+				<div className="k-dlg__foot">
+					<button type="submit" className="k-btn k-btn--sm" disabled={busy}>
+						{busy ? "Guardando…" : "Guardar"}
+					</button>
+				</div>
+			</div>
+		</form>
+	);
+}
+
+export function PricesDialog({
+	open,
+	opener,
+	article,
+	onClose,
+	onDone,
+}: DialogProps) {
+	const dirty = useRef(false);
+	const busy = useRef(false);
+	return (
+		<GrowDialog
+			open={open}
+			opener={opener}
+			fallback="[data-prices]"
+			from="var(--noche)"
+			busy={busy}
+			dirty={dirty}
+			onClose={onClose}
+		>
+			{(close) => (
+				<PricesForm
 					article={article}
 					busyRef={busy}
 					onClose={close}

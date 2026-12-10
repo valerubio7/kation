@@ -1,3 +1,5 @@
+import { formatMoney } from "./settings";
+
 // Pure rules of the article actions (move to outlet, location); the server stays the authority.
 export const NO_CHANGE = "No cambia nada.";
 export const SAVE_ERROR = "No pudimos guardar. Probá de nuevo.";
@@ -30,6 +32,12 @@ export function locationError(selected: string | undefined, current: string) {
 	if (!selected) return "Elegí una ubicación del catálogo o agregala.";
 	if (selected === current) return `Ya está en ${current}.`;
 }
+
+export const priceLabel = (price: number | null) =>
+	price === null ? "sin precio" : formatMoney(price);
+
+export const pricesDoneMessage = (list: number | null, outlet: number | null) =>
+	`Precios guardados: lista ${priceLabel(list)} · outlet ${priceLabel(outlet)}.`;
 
 export function actionErrorMessage(status: number, error: string) {
 	const left = /^Not enough units in this variant: (\d+) left/.exec(error)?.[1];

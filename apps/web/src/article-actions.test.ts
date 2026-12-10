@@ -5,6 +5,8 @@ import {
 	locationError,
 	moveEffect,
 	moveError,
+	priceLabel,
+	pricesDoneMessage,
 	variantLabel,
 } from "./article-actions";
 
@@ -50,4 +52,18 @@ test("labels and toasts", () => {
 	const v = { size: "M", color: "Rosa", description: "con flores" };
 	expect(variantLabel(v)).toBe("M · Rosa · con flores");
 	expect(variantLabel({ ...v, description: "" })).toBe("M · Rosa");
+});
+
+test("a price reads as pesos, a missing one as no price", () => {
+	expect(priceLabel(89900)).toBe("$ 89.900");
+	expect(priceLabel(null)).toBe("sin precio");
+});
+
+test("saving prices says what each one is now", () => {
+	expect(pricesDoneMessage(89900, null)).toBe(
+		"Precios guardados: lista $ 89.900 · outlet sin precio.",
+	);
+	expect(pricesDoneMessage(null, 62900)).toBe(
+		"Precios guardados: lista sin precio · outlet $ 62.900.",
+	);
 });

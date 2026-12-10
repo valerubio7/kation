@@ -198,9 +198,14 @@ export const articles = pgTable(
 		locationId: uuid("location_id")
 			.notNull()
 			.references(() => locations.id, { onDelete: "restrict" }),
+		// Whole pesos for every variant; null until someone sets them.
+		listPrice: integer("list_price"),
+		outletPrice: integer("outlet_price"),
 		createdAt: timestamptz("created_at").notNull().defaultNow(),
 	},
 	(t) => [
+		check("articles_list_price_check", sql`${t.listPrice} > 0`),
+		check("articles_outlet_price_check", sql`${t.outletPrice} > 0`),
 		check(
 			"articles_code_format",
 			sql`${t.code} ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$' and char_length(${t.code}) <= 20`,

@@ -178,6 +178,8 @@ const itemColumns = {
 	sizeType: articles.sizeType,
 	unsortedQuantity: articles.unsortedQuantity,
 	outletQuantity: articles.outletQuantity,
+	listPrice: articles.listPrice,
+	outletPrice: articles.outletPrice,
 	// Everything the article has: classified (its variants) plus unsorted.
 	stock: sql<number>`coalesce((select sum(${variants.quantity}) from ${variants} where ${variants.articleId} = ${articles.id}), 0)::int`,
 	// First color photo uploaded.
@@ -203,6 +205,8 @@ function toItem(r: { code: string; [k: string]: unknown }) {
 		sizeType: string;
 		unsortedQuantity: number;
 		outletQuantity: number;
+		listPrice: number | null;
+		outletPrice: number | null;
 		stock: number;
 		photo: string | null;
 		colors: { name: string; swatch: string }[];
@@ -230,6 +234,8 @@ export async function createArticle(input: {
 	name: string;
 	sizeType: SizeType;
 	locationId: string;
+	listPrice?: number | null;
+	outletPrice?: number | null;
 }) {
 	const code = input.code.trim().toUpperCase();
 	if (code.length > 20 || !CODE_FORMAT.test(code))
@@ -251,6 +257,8 @@ export async function createArticle(input: {
 					name: input.name,
 					sizeType: input.sizeType,
 					locationId: input.locationId,
+					listPrice: input.listPrice,
+					outletPrice: input.outletPrice,
 				})
 				.returning({ id: articles.id });
 			return getItem(tx, row.id);
@@ -469,6 +477,22 @@ export async function moveArticle(id: string, locationId: string) {
 	const [row] = await db
 		.update(articles)
 		.set({ locationId })
+		.where(eq(articles.id, id))
+		.returning({ id: articles.id });
+	if (!row) throw new StockError(404, "Article not found");
+	return getItem(db, id);
+}
+
+// Prices are already validated by the route (whole pesos above 0, or null to clear).
+export async function setPrices(
+	id: string,
+	prices: { listPrice?: number | null; outletPrice?: number | null },
+) {
+	if (prices.listPrice === undefined && prices.outletPrice === undefined)
+		throw new StockError(400, "Nothing to change");
+	const [row] = await db
+		.update(articles)
+		.set(prices)
 		.where(eq(articles.id, id))
 		.returning({ id: articles.id });
 	if (!row) throw new StockError(404, "Article not found");

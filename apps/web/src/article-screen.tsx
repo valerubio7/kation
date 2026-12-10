@@ -25,12 +25,17 @@ import {
 	uploadErrorMessage,
 	type Variant,
 } from "./article";
-import { LocationDialog, VariantPopover } from "./article-action-dialogs";
-import { variantLabel } from "./article-actions";
+import {
+	LocationDialog,
+	PricesDialog,
+	VariantPopover,
+} from "./article-action-dialogs";
+import { priceLabel, variantLabel } from "./article-actions";
 import { ClassifyDialog, EntryDialog } from "./article-dialogs";
 import { Rail } from "./articles";
 import { Icon, pencil, shirt } from "./icon";
 import { prepareImage } from "./photo";
+import { formatMoney } from "./settings";
 
 async function getJson<T>(url: string): Promise<T> {
 	const res = await fetch(url);
@@ -309,7 +314,7 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 		return () => clearTimeout(t);
 	}, [toast]);
 	const [dialog, setDialog] = useState<
-		"classify" | "entry" | "location" | null
+		"classify" | "entry" | "location" | "prices" | null
 	>(null);
 	const [editId, setEditId] = useState<string>();
 	const [opener, setOpener] = useState<HTMLElement | null>(null);
@@ -432,7 +437,7 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 								</Link>
 								<span className="k-tag">{data.code}</span>
 							</div>
-							<h2 className="k-display" id="k-dcol-h">
+							<h2 className="k-display" id="k-dcol-h" title={data.name}>
 								{data.name}
 							</h2>
 							<p className="k-dmeta">
@@ -452,6 +457,34 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 								<span aria-hidden="true"> · </span>
 								Ingresó {formatDate(data.enteredOn)}
 							</p>
+							<button
+								type="button"
+								className="k-prb"
+								data-prices
+								aria-haspopup="dialog"
+								aria-label={`Cambiar los precios: lista ${priceLabel(data.listPrice)}, outlet ${priceLabel(data.outletPrice)}`}
+								onClick={(e) => open("prices", e.currentTarget)}
+							>
+								{(
+									[
+										["Lista", data.listPrice],
+										["Outlet", data.outletPrice],
+									] as const
+								).map(([label, price]) => (
+									<span key={label}>
+										<small>{label}</small>
+										{price === null ? (
+											<span className="k-prb__none">Sin precio</span>
+										) : (
+											<b className="k-num">{formatMoney(price)}</b>
+										)}
+									</span>
+								))}
+								<Icon>{pencil}</Icon>
+								<span className="k-prb__all">
+									Mismo precio en todas las variantes
+								</span>
+							</button>
 							<div className="k-dact">
 								<button
 									type="button"
@@ -540,6 +573,13 @@ export function ArticleScreen({ id, name }: { id: string; name: string }) {
 			/>
 			<LocationDialog
 				open={dialog === "location"}
+				opener={opener}
+				article={data}
+				onClose={() => setDialog(null)}
+				onDone={saved}
+			/>
+			<PricesDialog
+				open={dialog === "prices"}
 				opener={opener}
 				article={data}
 				onClose={() => setDialog(null)}

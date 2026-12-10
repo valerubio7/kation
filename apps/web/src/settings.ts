@@ -23,6 +23,21 @@ export function parseAmount(
 	return { amount };
 }
 
+// An optional price: empty is "no price", otherwise the amount rules apply.
+export function parsePrice(
+	text: string,
+): { price: number | null } | { error: string } {
+	if (!text.trim()) return { price: null };
+	if (!/^[\d.\s$]+$/.test(text))
+		return { error: "Escribí solo números, sin letras ni signos." };
+	const r = parseAmount(text);
+	return "error" in r ? r : { price: r.amount };
+}
+
+// What a price field shows for a saved price.
+export const priceText = (price: number | null) =>
+	price === null ? "" : dotted(String(price));
+
 export const formatCbu = (key: string) =>
 	/^\d{22}$/.test(key) ? key.replace(/(\d{4})(?=\d)/g, "$1 ") : key;
 

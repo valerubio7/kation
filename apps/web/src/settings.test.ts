@@ -3,6 +3,8 @@ import {
 	formatCbu,
 	formatMoney,
 	parseAmount,
+	parsePrice,
+	priceText,
 	requestError,
 	typedMoney,
 } from "./settings";
@@ -53,4 +55,35 @@ test("a rejected request shows the server's message, anything else the fallback"
 	expect(requestError(500, { error: "boom" }, fallback)).toBe(fallback);
 	expect(requestError(0, {}, fallback)).toBe(fallback);
 	expect(requestError(400, {}, fallback)).toBe(fallback);
+});
+
+test("a price is optional: empty means no price", () => {
+	expect(parsePrice("")).toEqual({ price: null });
+	expect(parsePrice("   ")).toEqual({ price: null });
+});
+
+test("a price takes whole pesos with dots, spaces or $", () => {
+	expect(parsePrice("89900")).toEqual({ price: 89900 });
+	expect(parsePrice("89.900")).toEqual({ price: 89900 });
+	expect(parsePrice(" $ 1.234.567 ")).toEqual({ price: 1234567 });
+});
+
+test("a price with letters or signs is not a number", () => {
+	for (const t of ["sesenta mil", "-5", "10,5", "12a", "1e3"])
+		expect(parsePrice(t)).toEqual({
+			error: "Escribí solo números, sin letras ni signos.",
+		});
+});
+
+test("a price of 0 or past the limit is rejected", () => {
+	expect(parsePrice("0")).toEqual({ error: "Tiene que ser mayor a 0." });
+	expect(parsePrice("0.000")).toEqual({ error: "Tiene que ser mayor a 0." });
+	expect(parsePrice("99.999.999.999")).toEqual({
+		error: "El monto es demasiado grande.",
+	});
+});
+
+test("a saved price is shown in the field with dots, none as empty", () => {
+	expect(priceText(89900)).toBe("89.900");
+	expect(priceText(null)).toBe("");
 });

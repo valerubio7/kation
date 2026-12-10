@@ -158,6 +158,8 @@ export type ArticleDetail = {
 	sizeType: string;
 	unsortedQuantity: number;
 	outletQuantity: number;
+	listPrice: number | null;
+	outletPrice: number | null;
 	stock: number;
 	variants: Variant[];
 };

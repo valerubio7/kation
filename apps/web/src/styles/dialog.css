@@ -18,6 +18,8 @@
 	inset: 0;
 	z-index: 9;
 	display: grid;
+	/* One row as tall as the screen, so a tall card scrolls instead of leaving it. */
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 	place-items: center;
 }
 .k-dlg__scrim {

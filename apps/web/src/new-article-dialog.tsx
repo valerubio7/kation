@@ -11,10 +11,20 @@ import {
 	type SizeType,
 	sizesOf,
 } from "./new-article";
+import {
+	checkPrice,
+	NO_PRICE_HINT,
+	OUTLET_HINT,
+	PriceField,
+} from "./price-field";
+import { parsePrice } from "./settings";
 
 export type Location = { id: string; name: string };
 type Errors = Partial<
-	Record<"code" | "name" | "format" | "location" | "form", string>
+	Record<
+		"code" | "name" | "format" | "location" | "list" | "outlet" | "form",
+		string
+	>
 >;
 
 const ADD = Symbol("add");
@@ -206,13 +216,17 @@ function Form({
 	const [format, setFormat] = useState<SizeType | "">("");
 	const [loc, setLoc] = useState("");
 	const [location, setLocation] = useState<Location | null>(null);
+	const [list, setList] = useState("");
+	const [outlet, setOutlet] = useState("");
+	const listRef = useRef<HTMLInputElement>(null);
+	const outletRef = useRef<HTMLInputElement>(null);
 	const [errors, setErrors] = useState<Errors>({});
 	const [busy, setBusy] = useState(false);
 	const set = (e: Errors) => setErrors((old) => ({ ...old, ...e }));
 
 	useEffect(() => {
-		onDirty(!!(code || name || format || loc));
-	}, [code, name, format, loc, onDirty]);
+		onDirty(!!(code || name || format || loc || list || outlet));
+	}, [code, name, format, loc, list, outlet, onDirty]);
 
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
@@ -225,20 +239,33 @@ function Form({
 				? undefined
 				: "Elegí una ubicación del catálogo o agregala.",
 		};
+		const prices = [parsePrice(list), parsePrice(outlet)];
+		found.list = "error" in prices[0] ? prices[0].error : undefined;
+		found.outlet = "error" in prices[1] ? prices[1].error : undefined;
 		setErrors(found);
 		const first = [
 			[found.code, codeRef.current],
 			[found.name, nameRef.current],
 			[found.format, formatRef.current?.querySelector("input")],
 			[found.location, locRef.current?.querySelector("input")],
+			[found.list, listRef.current],
+			[found.outlet, outletRef.current],
 		].find(([m]) => m);
 		if (first) return (first[1] as HTMLElement | null)?.focus();
-		if (!format || !location) return;
+		const [l, o] = prices;
+		if (!format || !location || "error" in l || "error" in o) return;
 		setBusy(true);
 		busyRef.current = true;
 		const r = await post<{ code: string; error?: string }>(
 			"/api/stock/articles",
-			{ code, name: name.trim(), sizeType: format, locationId: location.id },
+			{
+				code,
+				name: name.trim(),
+				sizeType: format,
+				locationId: location.id,
+				listPrice: l.price,
+				outletPrice: o.price,
+			},
 		).catch(() => ({ ok: false, status: 0, data: { code: "", error: "" } }));
 		busyRef.current = false;
 		setBusy(false);
@@ -393,8 +420,55 @@ function Form({
 						</span>
 					</p>
 				</div>
+				<div className="k-sec k-rv" style={rise(5)}>
+					<fieldset className="k-fld">
+						<legend className="k-sec__t">
+							Precios · el mismo para todas las variantes
+						</legend>
+						<div className="k-g2">
+							<PriceField
+								id={`${id}-list`}
+								index={5}
+								label="Precio de lista"
+								hint={NO_PRICE_HINT}
+								placeholder="Ej: 89.900"
+								inputRef={listRef}
+								value={list}
+								error={errors.list}
+								onChange={(v) => {
+									setList(v);
+									set({ list: undefined });
+								}}
+								onBlur={() => {
+									const c = checkPrice(list);
+									setList(c.text);
+									set({ list: c.error });
+								}}
+							/>
+							<PriceField
+								id={`${id}-outlet`}
+								index={5}
+								label="Precio de outlet"
+								hint={OUTLET_HINT}
+								placeholder="Ej: 62.900"
+								inputRef={outletRef}
+								value={outlet}
+								error={errors.outlet}
+								onChange={(v) => {
+									setOutlet(v);
+									set({ outlet: undefined });
+								}}
+								onBlur={() => {
+									const c = checkPrice(outlet);
+									setOutlet(c.text);
+									set({ outlet: c.error });
+								}}
+							/>
+						</div>
+					</fieldset>
+				</div>
 			</div>
-			<div className="k-dlg__end k-rv" style={rise(5)}>
+			<div className="k-dlg__end k-rv" style={rise(6)}>
 				<FieldError id={`${id}-form-e`} message={errors.form} />
 				<div className="k-dlg__foot">
 					<button type="submit" className="k-btn k-btn--sm" disabled={busy}>

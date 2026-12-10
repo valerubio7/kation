@@ -302,6 +302,8 @@ test("articles: code is stored uppercase, response shape and defaults", async ()
 		sizeType: "letters",
 		unsortedQuantity: 0,
 		outletQuantity: 0,
+		listPrice: null,
+		outletPrice: null,
 		stock: 0,
 		photo: null,
 		colors: [],
@@ -1033,4 +1035,161 @@ test("article detail carries each variant's colorId; classifying with it adds to
 	expect(after).toHaveLength(1);
 	expect(after[0]).toMatchObject({ id: v.id, quantity: 7 });
 	expect(await unsorted(id)).toBe(3);
+});
+
+// Prices (S1, S2, S40): whole pesos above 0, optional, each on its own.
+const prices = (id: string) =>
+	call("GET", `/articles/${id}`).then((r) => ({
+		listPrice: r.body.listPrice,
+		outletPrice: r.body.outletPrice,
+	}));
+
+test("prices are optional on create: without them both are null", async () => {
+	const a = await article(`${P} Sin precio`, await mkLocation());
+	expect(a.status).toBe(201);
+	expect(a.body).toMatchObject({ listPrice: null, outletPrice: null });
+	const b = await article(`${P} Nulos`, await mkLocation(`${P} L2`), {
+		listPrice: null,
+		outletPrice: null,
+	});
+	expect(b.status).toBe(201);
+	expect(b.body).toMatchObject({ listPrice: null, outletPrice: null });
+});
+
+test("prices can be set on create, one or both, and come back in list and detail", async () => {
+	const loc = await mkLocation();
+	const both = await article(`${P} Ambos`, loc, {
+		listPrice: 89900,
+		outletPrice: 62900,
+	});
+	expect(both.status).toBe(201);
+	expect(both.body).toMatchObject({ listPrice: 89900, outletPrice: 62900 });
+	const onlyList = await article(`${P} Lista`, loc, { listPrice: 5000 });
+	expect(onlyList.body).toMatchObject({ listPrice: 5000, outletPrice: null });
+	const onlyOutlet = await article(`${P} Outlet`, loc, { outletPrice: 3000 });
+	expect(onlyOutlet.body).toMatchObject({ listPrice: null, outletPrice: 3000 });
+	expect(await prices(both.body.id)).toEqual({
+		listPrice: 89900,
+		outletPrice: 62900,
+	});
+	const listed = (await call("GET", "/articles")).body.find(
+		(x: Any) => x.id === both.body.id,
+	);
+	expect(listed).toMatchObject({ listPrice: 89900, outletPrice: 62900 });
+});
+
+test("create rejects prices that are not whole pesos above 0, and creates nothing", async () => {
+	const loc = await mkLocation();
+	for (const bad of [0, -1, 1.5, "100", "abc", true, 2147483648]) {
+		for (const key of ["listPrice", "outletPrice"]) {
+			const r = await article(`${P} Malo`, loc, { [key]: bad });
+			expect([key, bad, r.status]).toEqual([key, bad, 400]);
+			expect(r.body.error).toStartWith(`${key}: `);
+		}
+	}
+	expect(
+		(
+			await sql`select count(*)::int as n from articles where name = ${`${P} Malo`}`
+		)[0].n,
+	).toBe(0);
+});
+
+test("one bad price on create rejects the request even if the other is valid", async () => {
+	const r = await article(`${P} Mixto`, await mkLocation(), {
+		listPrice: 1000,
+		outletPrice: 0,
+	});
+	expect(r.status).toBe(400);
+	expect(
+		(
+			await sql`select count(*)::int as n from articles where name = ${`${P} Mixto`}`
+		)[0].n,
+	).toBe(0);
+});
+
+test("prices route changes each price on its own and null clears it", async () => {
+	const id = await mkArticle();
+	const url = `/articles/${id}/prices`;
+	const a = await call("PATCH", url, { listPrice: 1000, outletPrice: 700 });
+	expect(a.status).toBe(200);
+	expect(a.body).toMatchObject({ id, listPrice: 1000, outletPrice: 700 });
+	// Only the key sent changes.
+	expect((await call("PATCH", url, { listPrice: 1200 })).body).toMatchObject({
+		listPrice: 1200,
+		outletPrice: 700,
+	});
+	expect((await call("PATCH", url, { outletPrice: 800 })).body).toMatchObject({
+		listPrice: 1200,
+		outletPrice: 800,
+	});
+	// null clears one and leaves the other.
+	expect((await call("PATCH", url, { outletPrice: null })).body).toMatchObject({
+		listPrice: 1200,
+		outletPrice: null,
+	});
+	expect(await prices(id)).toEqual({ listPrice: 1200, outletPrice: null });
+	expect(
+		(await call("PATCH", url, { listPrice: null, outletPrice: null })).body,
+	).toMatchObject({ listPrice: null, outletPrice: null });
+});
+
+test("prices route rejects bad prices, an empty body and unknown articles, changing nothing", async () => {
+	const id = await mkArticle();
+	const url = `/articles/${id}/prices`;
+	await call("PATCH", url, { listPrice: 1000, outletPrice: 700 });
+	for (const body of [
+		{ listPrice: 0 },
+		{ outletPrice: -5 },
+		{ listPrice: 10.5 },
+		{ outletPrice: "abc" },
+		{ listPrice: 2000, outletPrice: 0 },
+	]) {
+		const r = await call("PATCH", url, body);
+		expect([body, r.status]).toEqual([body, 400]);
+	}
+	expect(await call("PATCH", url, {})).toEqual({
+		status: 400,
+		body: { error: "Nothing to change" },
+	});
+	expect(await prices(id)).toEqual({ listPrice: 1000, outletPrice: 700 });
+	expect(
+		(
+			await call("PATCH", `/articles/${crypto.randomUUID()}/prices`, {
+				listPrice: 1,
+			})
+		).status,
+	).toBe(404);
+	expect(
+		(await call("PATCH", "/articles/x/prices", { listPrice: 1 })).status,
+	).toBe(404);
+});
+
+test("the database refuses prices of 0 or less", async () => {
+	const l = await mkLocation();
+	for (const [col, name] of [
+		["list_price", "articles_list_price_check"],
+		["outlet_price", "articles_outlet_price_check"],
+	]) {
+		for (const bad of [0, -1]) {
+			const err = await sql
+				.unsafe(
+					`insert into articles (code, name, size_type, location_id, ${col}) values ('${nextCode()}', '${P} Chk', 'letters', '${l}', ${bad})`,
+				)
+				.then(
+					() => undefined,
+					(e) => e,
+				);
+			expect([col, bad, err?.code, err?.constraint_name]).toEqual([
+				col,
+				bad,
+				"23514",
+				name,
+			]);
+		}
+	}
+});
+
+test("every prices route answers 401 without a session", async () => {
+	const r = await call("PATCH", "/articles/x/prices", {}, false);
+	expect(r).toEqual({ status: 401, body: { error: "Not signed in" } });
 });

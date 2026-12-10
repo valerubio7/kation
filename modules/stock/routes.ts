@@ -10,6 +10,8 @@ const INT_MAX = 2147483647;
 const text = z.string().trim().min(1);
 const qty = (min: number) => z.number().int().min(min).max(INT_MAX);
 const sizeType = z.enum(SIZE_TYPES);
+// Whole pesos above 0; null clears a price.
+const price = z.number().int().min(1).max(INT_MAX).nullable();
 
 const bodies = {
 	named: z.object({ name: text }),
@@ -21,6 +23,12 @@ const bodies = {
 		name: text,
 		sizeType,
 		locationId: z.uuid(),
+		listPrice: price.optional(),
+		outletPrice: price.optional(),
+	}),
+	prices: z.object({
+		listPrice: price.optional(),
+		outletPrice: price.optional(),
 	}),
 	entry: z.object({ quantity: qty(1) }),
 	// Either a variant or the outlet; any other shape is rejected.
@@ -130,6 +138,13 @@ stockRoutes.patch("/articles/:id/location", async (c) => {
 	const articleId = id(c.req.param("id"), "Article");
 	const { locationId } = await parse(bodies.location, c.req.raw);
 	return c.json(await s.moveArticle(articleId, locationId));
+});
+
+stockRoutes.patch("/articles/:id/prices", async (c) => {
+	const articleId = id(c.req.param("id"), "Article");
+	return c.json(
+		await s.setPrices(articleId, await parse(bodies.prices, c.req.raw)),
+	);
 });
 
 // Photos
