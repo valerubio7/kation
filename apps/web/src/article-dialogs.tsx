@@ -9,7 +9,7 @@ import {
 	type Size,
 	stepQuantity,
 } from "./article";
-import { ColorWheel } from "./color-wheel-picker";
+import { ColorField } from "./color-field";
 import { FieldError, post, rise } from "./form";
 import { GrowDialog } from "./grow-dialog";
 import { Icon } from "./icon";
@@ -313,20 +313,16 @@ function ClassifyForm({
 							<legend className="k-lbl" id={`${id}-color-l`}>
 								Color
 							</legend>
-							{colors.length ? (
-								<ColorWheel
-									colors={colors}
-									value={selected}
-									labelledBy={`${id}-color-l`}
-									invalid={!!errors.color}
-									onChange={(v) => {
-										setColorId(v);
-										clear("color");
-									}}
-								/>
-							) : (
-								<p className="k-hint">Todavía no hay colores en el catálogo.</p>
-							)}
+							<ColorField
+								colors={colors}
+								value={selected}
+								labelledBy={`${id}-color-l`}
+								invalid={!!errors.color}
+								onChange={(v) => {
+									setColorId(v);
+									clear("color");
+								}}
+							/>
 							<FieldError id={`${id}-color-e`} message={errors.color} />
 						</fieldset>
 					</>

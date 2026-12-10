@@ -696,3 +696,100 @@
 		animation-name: k-fade;
 	}
 }
+
+/* Agregar color: button under the wheel and the inline mini form. */
+.k-nc__open {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: var(--space-2);
+	padding: 6px 4px;
+	border: 0;
+	background: none;
+	color: var(--brand-ink);
+	font: 800 14px / 20px var(--font-body);
+	cursor: pointer;
+}
+.k-nc__open .k-ic {
+	width: 18px;
+	height: 18px;
+}
+.k-nc__open:hover {
+	text-decoration: underline;
+}
+.k-nc__open:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+	border-radius: 8px;
+}
+.k-nc {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding: var(--space-4);
+	border: 2px solid var(--line);
+	border-radius: var(--radius-md);
+	background: var(--surface-raised);
+}
+.k-nc__row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+}
+.k-nc__fields {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.k-nc__sw {
+	flex: none;
+	width: 72px;
+	height: 72px;
+	border-radius: 50%;
+	overflow: hidden;
+	cursor: pointer;
+	box-shadow: 0 0 0 2px var(--line-strong);
+}
+.k-nc__sw input {
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	-webkit-appearance: none;
+	appearance: none;
+	cursor: pointer;
+}
+.k-nc__sw input::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+.k-nc__sw input::-webkit-color-swatch {
+	border: 0;
+}
+.k-nc__sw input::-moz-color-swatch {
+	border: 0;
+}
+.k-nc__sw:has(input:focus-visible) {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+.k-nc__hex {
+	font: 700 13px / 18px var(--font-body);
+	color: var(--ink-muted);
+	letter-spacing: 0.4px;
+}
+.k-nc__act {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+.k-nc__x {
+	padding: 0;
+	width: var(--control-sm);
+}
+.k-nc__x .k-ic {
+	width: 18px;
+	height: 18px;
+}
