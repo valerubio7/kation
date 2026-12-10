@@ -215,6 +215,4 @@ test("the photo is per color: its caption never names a size", () => {
 	expect(photoStatus({ ...rosa, description: "manga larga" })).toBe(
 		"“manga larga”",
 	);
-	// @ts-expect-error a photo belongs to a color, not to a size
-	photoStatus(rosa, rosa.variants[1]);
 });

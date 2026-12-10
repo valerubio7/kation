@@ -141,9 +141,7 @@ function ClassifyForm({
 	const id = useId();
 	const un = article.unsortedQuantity;
 	const defaultMode = defaultClassifyMode(article.variants.length);
-	const [mode, setMode] = useState<ClassifyMode>(() =>
-		defaultClassifyMode(article.variants.length),
-	);
+	const [mode, setMode] = useState<ClassifyMode>(defaultMode);
 	const [variantId, setVariantId] = useState("");
 	const [qty, setQty] = useState("1");
 	const [size, setSize] = useState("");
